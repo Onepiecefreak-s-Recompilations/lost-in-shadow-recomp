@@ -1,0 +1,13 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Lost in Shadow",
+  "system": "Wii",
+  "type": "recomp",
+  "project": "Lost in Shadow Recomp",
+  "status": "in-development",
+  "targets": ["Windows"],
+  "approach": "Static recompilation of the PowerPC main.dol (and the game's REL modules) to C++ with a translator and an HLE runtime; no emulator, interpreter, or JIT at runtime.",
+  "original": [
+    { "region": "Europe", "serial": "SDWP18" }
+  ]
+}

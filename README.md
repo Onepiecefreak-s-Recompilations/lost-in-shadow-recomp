@@ -1,0 +1,182 @@
+# Lost in Shadow Recomp
+
+<p align="center">
+  <img alt="Target: Windows, Linux, macOS" src="https://img.shields.io/badge/target-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-0078D4">
+  <img alt="PowerPC static recompilation" src="https://img.shields.io/badge/PowerPC-static%20recompilation-FF9F0A">
+  <img alt="Status: in development" src="https://img.shields.io/badge/status-in%20development-E3B341">
+  <a href="LICENSE"><img alt="License: GPLv3" src="https://img.shields.io/badge/license-GPLv3-2EA44F?logo=gnu&amp;logoColor=white"></a>
+</p>
+
+A native PC build of **Lost in Shadow** (Wii, PAL release "A Shadow's Tale", `SDWP18`), made with static
+recompilation: the game's PowerPC code is translated to C++ ahead of time and compiled into a normal executable.
+There is no emulator in the loop, no interpreter, no JIT and no PowerPC code at run time.
+
+> [!IMPORTANT]
+> **The project is in development and does not run the game yet.** The repository holds the translator, the runtime
+> and the build and setup tooling; the game-specific work (function map, SDK rebinding, REL modules, graphics, input,
+> saves, audio) is still ahead. [STATUS.md](STATUS.md) has the milestone table and the current blocker.
+
+> [!IMPORTANT]
+> There is no game code, no assets and no game data anywhere in this repository.
+> You need your own dump of the PAL disc. The translation runs on your machine against your dump, and nothing in this
+> project uploads anything.
+
+---
+
+## What it is
+
+- **A translator** (`translator/`, C# / .NET) that reads the game's `main.dol`, splits it into functions and writes one
+  C++ function per guest function.
+- **A runtime** (`runtime/`, C++) that replaces the Wii's operating system and hardware with high-level emulation (HLE)
+  of the RVL SDK and IOS: threads on host fibers, DVD reads from the extracted disc, the NAND as a folder on disk, an
+  AX audio mixer instead of the DSP, Bluetooth Wii Remote pass-through, and an in-game settings bar (F10).
+- **aurora** (`third_party/aurora/`), the GX/VI rendering backend on WebGPU (Dawn), with SDL3 for the window, input
+  and audio output.
+- **A setup** (`launcher/`) that checks the user's disc, translates and compiles the game on the user's machine with a
+  bundled toolchain, installs it and launches it.
+
+Lost in Shadow loads part of its code at run time from 34 REL modules (`files/dll/*.rel`). Supporting them, by
+translating the RELs ahead of time and linking them through an `OSLink` HLE, is a milestone of its own (M4 in
+[STATUS.md](STATUS.md)).
+
+**Controls** are to be defined. The game is played with a Wii Remote; how keyboard, mouse and gamepad map onto it is
+decided once the game's input path is known (M6). Real Wii Remotes paired over Bluetooth are passed through.
+
+**Offline only.** The runtime has no network stack: no sockets, TLS or WiiConnect24 service.
+
+## Requirements
+
+- Windows 10 (1903 or newer) or 11 x64; Linux x86_64 / aarch64; or macOS 12+ (arm64 / x86_64). The game itself is not
+  playable yet on any of them.
+- A clean, unmodified **PAL `SDWP18`** disc image of Lost in Shadow ("A Shadow's Tale"), dumped by you. Its
+  `sys/main.dol` must have the SHA-256
+
+  ```
+  7ec2cc886b5501c1c909c4414060ad0e38aa8058230809bdab497252cd42848c
+  ```
+
+  (4,090,272 bytes, pinned in `projects/lis/recomp.yml`). Any other region or a modified executable is rejected.
+  Check yours with `certutil -hashfile main.dol SHA256` (Windows) or `sha256sum main.dol` (Linux / macOS).
+
+> [!NOTE]
+> Nobody here will tell you where to get the game. Dumping your own disc is on you, and links to game files won't be
+> provided or tolerated.
+
+## Building from source
+
+Owning the game is still required even if you compile everything yourself. Until milestone M2 the build stops at the
+translation or compile step; the steps below are the pipeline the project works towards.
+
+On Windows you'll need: .NET 11 SDK, Node.js 20+, CMake 3.25+, Ninja and LLVM-MinGW clang
+(`winget install MartinStorsjo.LLVM-MinGW.UCRT`, or point `LIS_LLVM_MINGW` at its `bin` folder). On Linux and macOS,
+`launcher/local-build.sh` and `launcher/local-build-macos.command` run the same translate → configure → compile chain
+with the host's clang; see [`launcher/README.md`](launcher/README.md).
+
+1. Extract your disc into `data/extract/DATA` at the repository root (for example with
+   `wit extract <your image> data/extract`). `data/` is ignored by git; it can be a folder or a directory link.
+2. Optional: point `LIS_SYSCONF` at a Wii `SYSCONF` from a Dolphin user folder (`Wii/shared2/sys/SYSCONF`), or place it
+   at `data/dolphin-user/Wii/shared2/sys/SYSCONF`. The game takes its language from it.
+3. Build the function map and rebind the runtime (needs the project inputs of milestone M0: Dolphin's `totaldb.dsy`
+   at `data/totaldb.dsy` or `LIS_DOLPHIN_DSY`, and the Ghidra function list `projects/lis/ghidra_functions.txt`):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools/build.ps1 -Stage map
+   powershell -ExecutionPolicy Bypass -File tools/build.ps1 -Stage rebind
+   ```
+
+4. Translate, configure and compile:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools/build.ps1 -Stage translate
+   powershell -ExecutionPolicy Bypass -File tools/build.ps1 -Stage configure
+   powershell -ExecutionPolicy Bypass -File tools/build.ps1 -Stage compile
+   ```
+
+5. Run it (portable layout: config, NAND and logs go to `build/native/UserData`):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools/run.ps1 -Seconds 60
+   ```
+
+`tools/build.ps1` with no `-Stage` runs the whole chain `map` → `rebind` → `translate` → `configure` → `compile`.
+Logs go to `build/logs/<stage>.log`; `node tools/status.mjs` summarises them.
+
+Environment variables: `LIS_LLVM_MINGW` (LLVM-MinGW `bin` folder), `LIS_DOLPHIN_DSY` (Dolphin signature database),
+`LIS_SYSCONF` (Wii system settings for `tools/run.ps1`), `LIS_PROJECT` (project folder under `projects/` for the
+node tools, default `lis`; `tools/build.ps1` takes `-Project`).
+
+The translator builds and tests on its own, with no game data:
+
+```powershell
+dotnet build translator/Translator.sln -c Release
+dotnet test translator/Translator.sln -c Release
+```
+
+The player setup (`lis-recomp-setup.exe`, an AppImage, a macOS .pkg) is built from `launcher/`; see
+[`launcher/README.md`](launcher/README.md). It is not useful to players before the game runs.
+
+### Layout
+
+| Path | What |
+|---|---|
+| `translator/` | C# translator: DOL → IR/SSA → one C++ function per guest function |
+| `runtime/` | C++ runtime: HLE of the RVL SDK and IOS; game-specific HLE goes into `runtime/src/hle/lis/` |
+| `third_party/aurora/` | aurora (GX/VI rendering and the window on WebGPU through Dawn, input and audio output through SDL3) |
+| `projects/lis/recomp.yml` | translator manifest: DOL hash, memory, SDA bases, entry, function map |
+| `projects/lis/` (M0) | function map inputs and outputs: `ghidra_functions.txt`, `dsy_matches.txt`, `map_config.json`, `MAP.txt`, `rebind_overrides.tsv`, `rebind_report.md` |
+| `projects/mkwii-reference/MAP.txt` | reference SDK symbol map, used only to rebind the runtime's SDK addresses |
+| `tools/` | build, run, map, rebind, binding check and status scripts (developer checkout) |
+| `launcher/` | the player setup and launcher: disc check, local build with a bundled toolchain, install, launch |
+| `docs/` | design notes ([reference-study.md](docs/reference-study.md)) |
+| `data/` | your extracted disc and Dolphin's signature database; never committed |
+| `generated/`, `build/` | outputs, never committed: they contain translated game code |
+
+## FAQ
+
+**Is this an emulator?**
+No. Everything is compiled to native code before you press play. At run time nothing emulates a Wii CPU or GPU.
+
+**Can I play it?**
+Not yet. See [STATUS.md](STATUS.md) for where the project stands.
+
+**Do you provide the game or a prebuilt executable?**
+No. The translated code is derived from the game, so it is never committed or released. You build it from your own dump.
+
+**Which game version works?**
+Only the PAL release `SDWP18` ("A Shadow's Tale"). The North American and Japanese releases have a different `main.dol`
+and are not supported; translating another executable against this manifest would give a subtly broken game.
+
+**Will you fix original bugs?**
+No. Behaviour identical to the original game on real hardware is the goal. Report only things where this build differs
+from the game.
+
+## AI usage
+
+AI coding tools are used during development of this project. Game behaviour is checked against the original game
+running in Dolphin.
+
+## Credits
+
+- **[WiiCompiled](https://github.com/patchzyy/wiicompiled)** - the basis of the translator, runtime, aurora fork and
+  setup (`launcher/`). GPL-3.0.
+- **[aurora](https://github.com/encounter/aurora)** - the GX rendering / windowing backend. MIT.
+- **[Dawn](https://dawn.googlesource.com/dawn)** - Google's WebGPU implementation behind aurora's Direct3D, Vulkan,
+  Metal and OpenGL backends.
+- **[Dolphin Emulator](https://github.com/dolphin-emu/dolphin)** - the reference for Wii hardware behaviour, the RVL SDK
+  signature database used to name SDK functions, and the source of the free DSP coefficient ROM bundled with the
+  runtime.
+- The project setup (repository layout, runtime, tools and setup) was taken from *One Piece: Unlimited Recompilation Episode 2* (https://github.com/One-Piece-Unlimited-Cruise/opuc2-recomp).
+
+Bundled third-party components and their licenses are listed in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+
+## License
+
+Lost in Shadow Recomp is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License, version 3](LICENSE) as published by the Free Software Foundation.
+
+It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+Not affiliated with, endorsed by, or associated with Nintendo, Hudson Soft or Konami. Lost in Shadow is a trademark of
+its respective owners. No game code, assets or other intellectual property of those companies is contained in,
+distributed with, or obtainable through this project.

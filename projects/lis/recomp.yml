@@ -1,0 +1,55 @@
+schema_version: 1
+workspace_root: ../..
+
+# Lost in Shadow, PAL ("A Shadow's Tale", Hudson Soft), disc SDWP18, title id 00010000-53445750.
+# Every value below was read from the user's own disc (boot.bin, tmd.bin, the main.dol header and its
+# __init_registers). The disc also carries an UPDATE partition (RELSAB) that is not used.
+project:
+  id: lis-sdwp18
+  display_name: Lost in Shadow PAL
+  game_id: SDWP18
+
+memory:
+  base: 0x80000000
+  size: 0x01800000          # MEM1 (24 MiB); DOL + bss end at 0x8061EF60 (bss 0x803E3C00 + 0x23B360)
+  sda_base: 0x8061EEE0      # r13, __init_registers 80004294/80004298 (lis 0x8061 / ori 0xeee0) = data6 0x80616EE0 + 0x8000
+  sda2_base: 0x80623560     # r2,  __init_registers 8000428c/80004290 (lis 0x8062 / ori 0x3560) = data7 0x8061B560 + 0x8000
+  # r1 (initial stack) = 0x8062EF60, __init_registers 80004284/80004288 (lis 0x8062 / ori 0xef60).
+
+# main.dol sections (file offset / virtual address / size), from the DOL header:
+#   text0 0x000100 / 0x80004000 / 0x002720     data2 0x2FA380 / 0x802FE280 / 0x0000A0
+#   text1 0x002820 / 0x80006940 / 0x2F7940     data3 0x2FA420 / 0x802FE320 / 0x000020
+#   data0 0x2FA160 / 0x80006720 / 0x000140     data4 0x2FA440 / 0x802FE340 / 0x0129C0
+#   data1 0x2FA2A0 / 0x80006860 / 0x0000E0     data5 0x30CE00 / 0x80310D00 / 0x0D2F00
+#                                              data6 0x3DFD00 / 0x80616EE0 / 0x0032C0
+#                                              data7 0x3E2FC0 / 0x8061B560 / 0x0039E0
+#   bss 0x803E3C00, size 0x23B360 (to 0x8061EF60)
+# RVL SDK build "Dec 11 2009 (0x4302_145)" for every library (HBM Dec 10 2009); NW4R is linked.
+#
+# The game also loads code at run time from 34 REL modules (files/dll/*.rel, REL v3, e.g. bootdll.rel = module 1).
+# They are not inputs of this manifest yet: REL translation and the runtime OSLink HLE are milestone M4 (STATUS.md).
+
+inputs:
+  dol:
+    # sys/main.dol of the DATA partition extracted with wit into data/extract/DATA at the repo root (4,090,272 bytes)
+    path: data/extract/DATA/sys/main.dol
+    sha256: 7ec2cc886b5501c1c909c4414060ad0e38aa8058230809bdab497252cd42848c
+
+translation:
+  entry_points:
+    - 0x80004050            # __start (DOL header entry)
+  function_map:
+    # Not written yet (STATUS.md M0): tools/build.ps1 -Stage map builds it from the Ghidra project
+    # (ghidra_functions.txt), Dolphin signature matches (dsy_matches.txt) and map_config.json.
+    path: projects/lis/MAP.txt
+  allow_unsupported_instructions: false
+
+runtime:
+  native_registration_root: runtime/src
+  native_abi_directories: []
+
+output:
+  root: generated
+  functions: functions
+  runtime_config: RuntimeConfig.h
+  data_initializer: data_sections_init.cpp
