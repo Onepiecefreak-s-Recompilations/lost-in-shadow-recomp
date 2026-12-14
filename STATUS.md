@@ -77,7 +77,13 @@ Status is `done`, `partial` or `open`. *Date* is the day the status was last con
   `tools/status.mjs` already looks for `[lis] milestone <name>` lines (main, disc-read, rel-link, first-draw, frame).
 - **No product icon source.** `tools/make-icon.mjs` and the setup's `ProductIcon` build without an icon until an
   SDWP18 icon source is chosen (`opening.bnr` holds the channel icon in U8 archives).
-- **REL support** does not exist in the translator or the runtime (M4).
+- **REL support** does not exist in the translator or the runtime (M4). Measured in Dolphin (vault
+  `entities/rel-modules`): every module has id 1, the game links one at a time and unlinks it (epilog) before the next,
+  and the load address varies by module (boot: `strapdll.rel` at `0x806EFA80`; title: `lytTitledll.rel` at
+  `0x806EFA40`), so one address-to-function table for all RELs would collide. Upstream WiiCompiled supports a single
+  REL pre-relocated at a fixed address (`translator/src/Translator.Core/Parsing/Rel/RelFile.cs`, `inputs.rel` in
+  `recomp.yml`) with the game's own loader still running; port its parser and relocator, then add per-module tables
+  at pinned bases that the runtime activates on link and drops on unlink, with the game's prologs/epilogs translated.
 - **Release toolchain.** The Linux portable toolchain (`launcher/prepare-portable-tools.sh`) downloads a slim LLVM
   from a release of this repository (`LIS_SLIM_LLVM_REPOSITORY` / `$GITHUB_REPOSITORY`); none is published yet: push a
   `toolchain-*` tag (`.github/workflows/toolchain.yml`) and refresh the SHA-256 pins, or set `LIS_SLIM_LLVM_ARCHIVE`.
