@@ -7,13 +7,16 @@ moves one milestone in [STATUS.md](STATUS.md) or removes one blocker. It never e
 The game is Lost in Shadow (Wii PAL `SDWP18`, "A Shadow's Tale"); its inputs are in `projects/lis/` and every tool
 defaults to that project (`build.ps1 -Project`, `--project` on the node tools, `LIS_PROJECT`). The workspace root is
 `E:\reverse_engineering\lost_in_shadow`, the knowledge vault is its `wiki/` folder. The game's code is read in the
-Ghidra project `lost_in_shadow` (program `main.dol`; the 34 REL modules of `files/dll/` are added there when M4 starts).
+Ghidra project `lost_in_shadow` (program `main.dol`; the 34 REL modules of `files/dll/` are added there one by one when an iteration needs one,
+rebased to the load address that run showed).
 The runtime came from a recompilation of another game: comments marked "previous target" and every value marked
 `LIS_TODO` are leads at most, never evidence for SDWP18 until confirmed in Ghidra or Dolphin.
 
 ## Starting the loop
 
-In a Claude Code session in the workspace (Ghidra running with project `lost_in_shadow`):
+In a Claude Code session in the workspace. Ghidra does not have to be running: when `list_instances` has no
+`lost_in_shadow`, the session (or the worker that needs Ghidra) starts it on the project as
+`.claude/ghidra-mcp/project.md` "Starting Ghidra" says, and imports a REL module only once an iteration needs its code.
 
 ```text
 /loop Run one iteration of programs/Recomp/LOOP.md for Lost in Shadow Recomp.
