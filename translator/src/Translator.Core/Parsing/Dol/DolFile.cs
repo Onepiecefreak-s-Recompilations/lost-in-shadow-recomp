@@ -32,6 +32,14 @@ public sealed class DolFile
 
     public IEnumerable<DolSection> ExecutableSections => Sections.Where(s => s.IsExecutable);
 
+    // The same DOL with extra sections appended (REL modules linked ahead of time at pinned addresses). The section
+    // list is the in-memory model only: it is not limited to the 7 text + 11 data slots of the file format.
+    public DolFile WithExtraSections(IEnumerable<DolSection> extra)
+    {
+        var all = Sections.Concat(extra).ToList();
+        return new DolFile(all, EntryPoint, BssAddress, BssSize);
+    }
+
     public static DolFile Load(string path)
     {
         using var stream = File.OpenRead(path);

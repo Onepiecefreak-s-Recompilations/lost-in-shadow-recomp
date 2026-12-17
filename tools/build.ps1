@@ -1,7 +1,8 @@
 # Lost in Shadow Recomp: static recompilation pipeline (default project lis = Lost in Shadow, SDWP18).
 #   powershell -File tools/build.ps1 [-Stage all|map|rebind|translate|configure|compile] [-Jobs N] [-Project lis]
 # Stages (each one reruns the ones after it with -Stage all):
-#   map        projects/<Project>/MAP.txt from Ghidra names + Dolphin SDK signatures (tools/build-function-map.mjs)
+#   map        REL modules linked at pinned bases (tools/rel-link.mjs -> generated/rel), then projects/<Project>/MAP.txt
+#              from Ghidra names + Dolphin SDK signatures + the linked modules (tools/build-function-map.mjs)
 #   rebind     re-point the vendored runtime's HLE bindings at the project's addresses (tools/rebind-runtime.mjs)
 #   translate  translator: translate-recursive, generate-data-init, emit-build-shards -> generated/
 #   configure  product icon from the dump (tools/make-icon.mjs -> build/icon), then CMake + Ninja with LLVM-MinGW clang -> build/native
@@ -55,6 +56,8 @@ $run = if ($Stage -eq 'all') { $stages } else { @($Stage) }
 foreach ($s in $run) {
     switch ($s) {
         'map' {
+            # REL modules pinned in the REL region (runtime/include/guest_abi/rel_region.h): base 0x81800000, 4 MiB.
+            Invoke-Step 'rel-link' { node "$root/tools/rel-link.mjs" "$data/extract/DATA/files/dll" "$data/extract/DATA/sys/main.dol" 81800000 00400000 "$root/generated/rel" }
             Invoke-Step 'dsy-match' { node "$root/tools/dsy-match.mjs" "$data/extract/DATA/sys/main.dol" $dolphinDb "$proj/ghidra_functions.txt" "$proj/dsy_matches.txt" }
             Invoke-Step 'map' { node "$root/tools/build-function-map.mjs" "$data/extract/DATA/sys/main.dol" "$proj/ghidra_functions.txt" "$proj/dsy_matches.txt" "$proj/MAP.txt" "$proj/map_report.json" }
         }

@@ -64,7 +64,8 @@ void DcRangeOp(const char* label, uint32_t addr, uint32_t length)
         return;
     }
 
-    GxNotifyGuestRamDmaWrite(range.start, range.size);
+    // Flush / store / invalidate change no guest bytes (see GxNotifyGuestRamCacheMaintenance).
+    GxNotifyGuestRamCacheMaintenance(range.start, range.size);
 }
 } // namespace
 
@@ -93,11 +94,11 @@ extern "C" void DCStoreRangeNoSync_801a16b8(uint32_t addr, uint32_t length)
     DcRangeOp("DCStoreRangeNoSync_801a16b8", addr, length);
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A1600, DCInvalidateRange_801a1600, (uint32_t addr, uint32_t length), (addr, length));
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A162C, DCFlushRange_801a162c, (uint32_t addr, uint32_t length), (addr, length));
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A165C, DCStoreRange_801a165c, (uint32_t addr, uint32_t length), (addr, length));
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A168C, DCFlushRangeNoSync_801a168c, (uint32_t addr, uint32_t length), (addr, length));
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A16B8, DCStoreRangeNoSync_801a16b8, (uint32_t addr, uint32_t length), (addr, length));
+PPC_NATIVE_OVERRIDE_VOID(80120DE0 /*mkw:801A1600*/, DCInvalidateRange_801a1600, (uint32_t addr, uint32_t length), (addr, length));
+PPC_NATIVE_OVERRIDE_VOID(80120E10 /*mkw:801A162C*/, DCFlushRange_801a162c, (uint32_t addr, uint32_t length), (addr, length));
+PPC_NATIVE_OVERRIDE_VOID(80120E40 /*mkw:801A165C*/, DCStoreRange_801a165c, (uint32_t addr, uint32_t length), (addr, length));
+PPC_NATIVE_OVERRIDE_VOID(80120E70 /*mkw:801A168C*/, DCFlushRangeNoSync_801a168c, (uint32_t addr, uint32_t length), (addr, length));
+PPC_NATIVE_OVERRIDE_VOID(80120EA0 /*mkw:801A16B8*/, DCStoreRangeNoSync_801a16b8, (uint32_t addr, uint32_t length), (addr, length));
 
 // ----------------------------------------------------------------------------
 // CPU Cache Maintenance Stubs (DC/IC/LC)
@@ -220,17 +221,17 @@ extern "C" void LCQueueWait_HLE_801a1988(CpuContext*)
     // Synchronous HLE copy completes immediately.
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A15EC, Cache_Maintenance_Stub, (), ()); // DCEnable
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A16E4, DCZeroRange_HLE_801a16e4, (CpuContext* ctx), (ctx)); // DCZeroRange
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A1710, Cache_Maintenance_Stub, (), ()); // ICInvalidateRange
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A1744, Cache_Maintenance_Stub, (), ()); // ICFlashInvalidate
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A1754, Cache_Maintenance_Stub, (), ()); // ICEnable
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A1768, Cache_Maintenance_Stub, (), ()); // __LCEnable
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A1834, Cache_Maintenance_Stub, (), ()); // LCEnable
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A186C, Cache_Maintenance_Stub, (), ()); // LCDisable
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A1894, LCLoadBlocks_HLE_801a1894, (CpuContext* ctx), (ctx)); // LCLoadBlocks
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A18B8, LCStoreBlocks_HLE_801a18b8, (CpuContext* ctx), (ctx)); // LCStoreBlocks
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801A18DC, LCStoreData_HLE_801a18dc, uint32_t, (CpuContext* ctx), (ctx)); // LCStoreData
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801A197C, LCQueueLength_HLE_801a197c, uint32_t, (CpuContext* ctx), (ctx)); // LCQueueLength
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A1988, LCQueueWait_HLE_801a1988, (CpuContext* ctx), (ctx)); // LCQueueWait
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A1AE4, Cache_Maintenance_Stub, (), ()); // OS____CacheInit
+PPC_NATIVE_OVERRIDE_VOID(80120DC0 /*mkw:801A15EC*/, Cache_Maintenance_Stub, (), ()); // DCEnable
+PPC_NATIVE_OVERRIDE_VOID(80120ED0 /*mkw:801A16E4*/, DCZeroRange_HLE_801a16e4, (CpuContext* ctx), (ctx)); // DCZeroRange
+PPC_NATIVE_OVERRIDE_VOID(80120F00 /*mkw:801A1710*/, Cache_Maintenance_Stub, (), ()); // ICInvalidateRange
+PPC_NATIVE_OVERRIDE_VOID(80120F40 /*mkw:801A1744*/, Cache_Maintenance_Stub, (), ()); // ICFlashInvalidate
+PPC_NATIVE_OVERRIDE_VOID(80120F50 /*mkw:801A1754*/, Cache_Maintenance_Stub, (), ()); // ICEnable
+PPC_NATIVE_OVERRIDE_VOID(80120F70 /*mkw:801A1768*/, Cache_Maintenance_Stub, (), ()); // __LCEnable
+PPC_NATIVE_OVERRIDE_VOID(80121040 /*mkw:801A1834*/, Cache_Maintenance_Stub, (), ()); // LCEnable
+PPC_NATIVE_OVERRIDE_VOID(80121080 /*mkw:801A186C*/, Cache_Maintenance_Stub, (), ()); // LCDisable
+PPC_NATIVE_OVERRIDE_VOID(801210B0 /*mkw:801A1894*/, LCLoadBlocks_HLE_801a1894, (CpuContext* ctx), (ctx)); // LCLoadBlocks
+PPC_NATIVE_OVERRIDE_VOID(801210E0 /*mkw:801A18B8*/, LCStoreBlocks_HLE_801a18b8, (CpuContext* ctx), (ctx)); // LCStoreBlocks
+PPC_NATIVE_OVERRIDE(80121110 /*mkw:801A18DC*/, LCStoreData_HLE_801a18dc, uint32_t, (CpuContext* ctx), (ctx)); // LCStoreData
+PPC_NATIVE_OVERRIDE(801211B0 /*mkw:801A197C*/, LCQueueLength_HLE_801a197c, uint32_t, (CpuContext* ctx), (ctx)); // LCQueueLength
+PPC_NATIVE_OVERRIDE_VOID(801211C0 /*mkw:801A1988*/, LCQueueWait_HLE_801a1988, (CpuContext* ctx), (ctx)); // LCQueueWait
+PPC_NATIVE_OVERRIDE_VOID(80121330 /*mkw:801A1AE4*/, Cache_Maintenance_Stub, (), ()); // OS____CacheInit

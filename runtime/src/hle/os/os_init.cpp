@@ -61,7 +61,7 @@ extern "C" void OSFatal_HLE_801a4ec4(CpuContext* ctx) {
     std::exit(EXIT_FAILURE);
 }
 
-LIS_UNBOUND(REGISTER_NATIVE_FUNCTION_AS, 0x801A4EC4, OSFatal_HLE_801a4ec4, "OSFatal_HLE_801a4ec4");
+REGISTER_NATIVE_FUNCTION_AS(0x80123EB0 /*mkw:801A4EC4*/, OSFatal_HLE_801a4ec4, "OSFatal_HLE_801a4ec4");
 
 extern "C" void GKI_delay_HLE_801301b4()
 {
@@ -72,7 +72,7 @@ extern "C" void GKI_delay_HLE_801301b4()
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801301B4, GKI_delay_HLE_801301b4, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8017A810 /*mkw:801301B4*/, GKI_delay_HLE_801301b4, (), ());
 
 // Serial Interface (SI) - GameCube controller ports; stubbed since we don't emulate the MMIO.
 
@@ -100,8 +100,8 @@ extern "C" uint32_t HLE_VIGetTvFormat_801bacd8()
     return ::GuestRegion::CurrentFacts().viTvFormat;
 }
 
-LIS_UNBOUND(REGISTER_NATIVE_FUNCTION, 0x801B2DE0, SIInit_801b2de0);
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801B3ACC, HLE_SISetSamplingRate_801b3acc, (uint32_t msec), (msec));
+REGISTER_NATIVE_FUNCTION(0x8014AA70 /*mkw:801B2DE0*/, SIInit_801b2de0);
+PPC_NATIVE_OVERRIDE_VOID(8014B9A0 /*mkw:801B3ACC*/, HLE_SISetSamplingRate_801b3acc, (uint32_t msec), (msec));
 
 // OS____InitMemoryProtection (0x801A7DFC): real version touches MMU/MMIO we don't emulate;
 // no-op and return success so boot doesn't stall.
@@ -112,7 +112,7 @@ extern "C" uint32_t OS____InitMemoryProtection_801a7dfc(uint32_t r3, uint32_t r4
     return 0;
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801A7DFC, OS____InitMemoryProtection_801a7dfc, uint32_t, (uint32_t r3, uint32_t r4, uint32_t r5, uint32_t r6, uint32_t r7, uint32_t r8), (r3, r4, r5, r6, r7, r8));
+PPC_NATIVE_OVERRIDE(80126E80 /*mkw:801A7DFC*/, OS____InitMemoryProtection_801a7dfc, uint32_t, (uint32_t r3, uint32_t r4, uint32_t r5, uint32_t r6, uint32_t r7, uint32_t r8), (r3, r4, r5, r6, r7, r8));
 
 // OSGetConsoleType: always a retail console. The game's own function would return 0x21 for the seeded
 // retail Hollywood revision 0x11 and 64 MiB MEM2 (0x80003138 / 0x80003118); the dev-kit bit 0x10000000 only switches
@@ -131,7 +131,7 @@ extern "C" uint32_t OS__GetConsoleType_8019f33c(uint32_t /*r4*/, uint32_t /*r5*/
 }
 
 // Register the function
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019F33C, OS__GetConsoleType_8019f33c, uint32_t, (uint32_t r4, uint32_t r5, uint32_t r6, uint32_t r7, uint32_t r8, uint32_t r31), (r4, r5, r6, r7, r8, r31));
+PPC_NATIVE_OVERRIDE(8011E8E0 /*mkw:8019F33C*/, OS__GetConsoleType_8019f33c, uint32_t, (uint32_t r4, uint32_t r5, uint32_t r6, uint32_t r7, uint32_t r8, uint32_t r31), (r4, r5, r6, r7, r8, r31));
 
 // OSGetResetCode (0x801a8a50): real version reads MMIO 0xCC003024; we always report
 // Cold Boot (0).
@@ -147,7 +147,7 @@ extern "C" uint32_t OSGetResetCode_801a8a50()
 }
 
 // Register the function
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801A8A50, OSGetResetCode_801a8a50, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(80127DA0 /*mkw:801A8A50*/, OSGetResetCode_801a8a50, uint32_t, (), ());
 
 // __OSInitSTM (0x801AB848): real version opens /dev/stm/* handles. We stub it by writing
 // fake handles and the success flag into the SDA (r13) block so OSResetSystem's checks pass.
@@ -159,9 +159,9 @@ extern "C" uint32_t __OSInitSTM_HLE_801ab848(CpuContext* ctx)
     RT_LOG(RT_TAG_OS) << "__OSInitSTM_HLE_801ab848 called: initializing STM state" << std::endl;
 
     // STM_Initialized, /dev/stm/immediate and /dev/stm/eventhook.
-    const uint32_t kStmInitializedAddr = LIS_TODO(MKW_GADDR, 80386934);
-    const uint32_t kStmImmediateHandleAddr = LIS_TODO(MKW_GADDR, 80386938);
-    const uint32_t kStmEventHookHandleAddr = LIS_TODO(MKW_GADDR, 8038693C);
+    const uint32_t kStmInitializedAddr = MKW_GADDR(8061AAFC /*mkw:80386934*/);
+    const uint32_t kStmImmediateHandleAddr = MKW_GADDR(8061AB00 /*mkw:80386938*/);
+    const uint32_t kStmEventHookHandleAddr = MKW_GADDR(8061AB04 /*mkw:8038693C*/);
 
     try {
         // Mark STM as initialized
@@ -184,7 +184,7 @@ extern "C" uint32_t __OSInitSTM_HLE_801ab848(CpuContext* ctx)
 }
 
 // Register the function
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801AB848, __OSInitSTM_HLE_801ab848, uint32_t, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE(8012B5A0 /*mkw:801AB848*/, __OSInitSTM_HLE_801ab848, uint32_t, (CpuContext* ctx), (ctx));
 
 
 extern "C" void OS____PSInit_801a04a0()
@@ -192,7 +192,7 @@ extern "C" void OS____PSInit_801a04a0()
     RT_LOG(RT_TAG_OS) << "OS____PSInit_801a04a0 called (stubbed)" << std::endl;
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A04A0, OS____PSInit_801a04a0, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011FAF0 /*mkw:801A04A0*/, OS____PSInit_801a04a0, (), ());
 
 
 
@@ -201,7 +201,7 @@ extern "C" void __init_hardware_80006348()
     RT_LOG(RT_TAG_OS) << "__init_hardware_80006348 called (stubbed)" << std::endl;
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 80006348,__init_hardware_80006348, (), ());
+PPC_NATIVE_OVERRIDE_VOID(80004360 /*mkw:80006348*/,__init_hardware_80006348, (), ());
 
 
 // PPC SPR (Special Purpose Register) access stubs; these registers don't exist on x86 so
@@ -213,10 +213,10 @@ LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 80006348,__init_hardware_80006348, (), ())
     extern "C" void name() { RT_LOG(RT_TAG_OS) << message << std::endl; }
 
 PPC_SPR_STUB_BODY(PPCMfhid0_8012e574, "PPCMfhid0 called (stubbed) - Move From HID0")
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E574, PPCMfhid0_8012e574, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E540 /*mkw:8012E574*/, PPCMfhid0_8012e574, (), ());
 
 PPC_SPR_STUB_BODY(PPCMthid0_8012e57c, "PPCMthid0 called (stubbed) - Move To HID0")
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E57C, PPCMthid0_8012e57c, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E550 /*mkw:8012E57C*/, PPCMthid0_8012e57c, (), ());
 
 extern "C" void PPCMtdec_8012e594()
 {
@@ -229,7 +229,7 @@ extern "C" void PPCMtdec_8012e594()
     // AsyncDisplay's pacing alarm by multiple retraces.
     OS_HLE_ProcessAlarms(32);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E594, PPCMtdec_8012e594, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E580 /*mkw:8012E594*/, PPCMtdec_8012e594, (), ());
 
 extern "C" void PPCSync_8012e59c()
 {
@@ -237,25 +237,25 @@ extern "C" void PPCSync_8012e59c()
     // and the runtime's own cross-thread state uses C++ atomics, so there is no
     // guest-visible reordering for this barrier to prevent.
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E59C, PPCSync_8012e59c, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E590 /*mkw:8012E59C*/, PPCSync_8012e59c, (), ());
 
 PPC_SPR_STUB_BODY(PPCMtmmcr0_8012e5b8, "PPCMtmmcr0 called (stubbed) - Move To MMCR0")
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E5B8, PPCMtmmcr0_8012e5b8, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E5C0 /*mkw:8012E5B8*/, PPCMtmmcr0_8012e5b8, (), ());
 
 PPC_SPR_STUB_BODY(PPCMtmmcr1_8012e5c0, "PPCMtmmcr1 called (stubbed) - Move To MMCR1")
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E5C0, PPCMtmmcr1_8012e5c0, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E5D0 /*mkw:8012E5C0*/, PPCMtmmcr1_8012e5c0, (), ());
 
 PPC_SPR_STUB_BODY(PPCMtpmc1_8012e5c8, "PPCMtpmc1 called (stubbed) - Move To PMC1")
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E5C8, PPCMtpmc1_8012e5c8, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E5E0 /*mkw:8012E5C8*/, PPCMtpmc1_8012e5c8, (), ());
 
 PPC_SPR_STUB_BODY(PPCMtpmc2_8012e5d0, "PPCMtpmc2 called (stubbed) - Move To PMC2")
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E5D0, PPCMtpmc2_8012e5d0, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E5F0 /*mkw:8012E5D0*/, PPCMtpmc2_8012e5d0, (), ());
 
 PPC_SPR_STUB_BODY(PPCMtpmc3_8012e5d8, "PPCMtpmc3 called (stubbed) - Move To PMC3")
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E5D8, PPCMtpmc3_8012e5d8, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E600 /*mkw:8012E5D8*/, PPCMtpmc3_8012e5d8, (), ());
 
 PPC_SPR_STUB_BODY(PPCMtpmc4_8012e5e0, "PPCMtpmc4 called (stubbed) - Move To PMC4")
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E5E0, PPCMtpmc4_8012e5e0, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E610 /*mkw:8012E5E0*/, PPCMtpmc4_8012e5e0, (), ());
 
 extern "C" uint32_t PPCMfhid2_8012e630_impl()
 {
@@ -269,7 +269,7 @@ extern "C" uint32_t PPCMfhid2_8012e630_impl()
 }
 // HID2.LCE (0x10000000) is reported set: the locked cache is always usable here (LCEnable is a stub, the
 // 16 KiB at 0xE0000000 is always mapped). THPVideoDecode checks it first and fails with error 0x1C without it.
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8012E630, PPCMfhid2_8012e630_impl, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(8011E670 /*mkw:8012E630*/, PPCMfhid2_8012e630_impl, uint32_t, (), ());
 
 extern "C" void PPCMthid2_8012e638(CpuContext* ctx)
 {
@@ -281,18 +281,18 @@ extern "C" void PPCMthid2_8012e638(CpuContext* ctx)
         RT_LOG(RT_TAG_OS) << "PPCMthid2 set HID2=0x" << std::hex << cpu->hid2 << std::dec << std::endl;
     }
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E638, PPCMthid2_8012e638, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(8011E680 /*mkw:8012E638*/, PPCMthid2_8012e638, (CpuContext* ctx), (ctx));
 
 PPC_SPR_STUB_BODY(PPCMfwpar_8012e640,
                   "PPCMfwpar called (stubbed) - Move From Write Pipe Address Register")
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E640, PPCMfwpar_8012e640, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E690 /*mkw:8012E640*/, PPCMfwpar_8012e640, (), ());
 
 PPC_SPR_STUB_BODY(PPCMtwpar_8012e64c,
                   "PPCMtwpar called (stubbed) - Move To Write Pipe Address Register")
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E64C, PPCMtwpar_8012e64c, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E6A0 /*mkw:8012E64C*/, PPCMtwpar_8012e64c, (), ());
 
 PPC_SPR_STUB_BODY(PPCDisableSpeculation_8012e654, "PPCDisableSpeculation called (stubbed)")
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E654, PPCDisableSpeculation_8012e654, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E6B0 /*mkw:8012E654*/, PPCDisableSpeculation_8012e654, (), ());
 
 PPC_SPR_STUB_BODY(PPCMthid4_8012e684, "PPCMthid4 called (stubbed) - Move To HID4")
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8012E684, PPCMthid4_8012e684, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8011E6F0 /*mkw:8012E684*/, PPCMthid4_8012e684, (), ());

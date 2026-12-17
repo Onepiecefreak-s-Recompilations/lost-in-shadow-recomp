@@ -159,7 +159,37 @@ public:
         ++m_deferredResumeCallbacks;
     }
 
+    // Ported from the One Piece Unlimited Adventure recompilation (shared vault: synthesis/shared-hle-runtime).
+    // DSPCancelTask only sets bit 2 (cancel) in the task flags (+0x08); the DSP then stops the task and mails
+    // DSP_DONE, and __DSPHandler calls the task's done callback (+0x30). __AXOutQuit (from AXQuit) cancels
+    // __AXDSPTask and then sleeps until that callback wakes it. The HLE never mailed DONE, so AXQuit hung. Deliver
+    // the done callback once from the deferred callback service, after the canceller is asleep, and stop resuming.
+    // Lost in Shadow (SDWP18): inert. DSPCancelTask, __AXOutQuit and AXQuit are not linked and nothing sets the cancel
+    // bit (Ghidra 2026-12-17, wiki entities/main-dol-layout.md); kept so the shared SDK HLE stays the same everywhere.
+    bool ServiceCancelledTask() {
+        if (g_axTaskPtr == 0 || m_cancelDelivered) {
+            return m_cancelDelivered;
+        }
+        uint32_t flags = 0;
+        if (!Memory::TryRead32(g_axTaskPtr + 0x08u, flags) || (flags & 2u) == 0) {
+            return false;
+        }
+        m_cancelDelivered = true;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_deferredResumeCallbacks = 0;
+        }
+        Memory::TryWrite32(g_axTaskPtr + 0x00u, 3);  // DSP_TASK_STATE_DONE
+        InvokeAxTaskCallback(0x30u, true);
+        return true;
+    }
+
+    void ResetCancel() { m_cancelDelivered = false; }
+
     void ServiceDeferredCallbacks() {
+        if (ServiceCancelledTask()) {
+            return;
+        }
         while (true) {
             {
                 std::lock_guard<std::mutex> lock(m_mutex);
@@ -1439,6 +1469,7 @@ private:
     uint32_t m_lastCpuMail = 0;
     uint32_t m_compressorPos = 0;
     uint32_t m_deferredResumeCallbacks = 0;
+    bool m_cancelDelivered = false;
     uint32_t m_ucodeCrc = 0;
     PBLayout m_pbLayout = PBLayout::Unknown;
     AXCommandLayout m_commandLayout = AXCommandLayout::Auto;
@@ -1512,13 +1543,14 @@ void InitForAXOut(CpuContext* ctx) {
     Memory::Write32(g_axTaskPtr + 0x34u, kAxRequestCallback);
     // __AXOutInitDSP's ucode length and DSP init/resume vectors, then its two flags.
     (void)ctx;
-    Memory::Write32(g_axTaskPtr + 0x10u, Memory::Read16(LIS_TODO(MKW_GADDR, 80385804)));
-    Memory::Write16(g_axTaskPtr + 0x24u, Memory::Read16(LIS_TODO(MKW_GADDR, 80385800)));
-    Memory::Write16(g_axTaskPtr + 0x26u, Memory::Read16(LIS_TODO(MKW_GADDR, 80385802)));
+    Memory::Write32(g_axTaskPtr + 0x10u, Memory::Read16(MKW_GADDR(806198C4 /*mkw:80385804*/)));
+    Memory::Write16(g_axTaskPtr + 0x24u, Memory::Read16(MKW_GADDR(806198C0 /*mkw:80385800*/)));
+    Memory::Write16(g_axTaskPtr + 0x26u, Memory::Read16(MKW_GADDR(806198C2 /*mkw:80385802*/)));
     Instance().ConfigureFromTask(g_axTaskPtr);
+    Instance().ResetCancel();
     LinkSingleDspTask(g_axTaskPtr);
-    Memory::Write32(LIS_TODO(MKW_GADDR, 80386528), 1);
-    Memory::Write32(LIS_TODO(MKW_GADDR, 80386524), 0);
+    Memory::Write32(MKW_GADDR(8061B030 /*mkw:80386528*/), 1);
+    Memory::Write32(MKW_GADDR(8061B02C /*mkw:80386524*/), 0);
 }
 
 void Stop() {

@@ -2,8 +2,8 @@
 
 // Lost in Shadow Recomp is a single-region (PAL, SDWP18) build: a guest address is the address in main.dol.
 //
-//   LIS_TODO(MKW_GADDR, 801A9E84)       guest function or data address used by HLE code
-//   LIS_TODO(MKW_GADDR_CT, 801A9E84)    same; spelled separately where a constant expression is needed
+//   MKW_GADDR(801297E0 /*mkw:801A9E84*/)       guest function or data address used by HLE code
+//   MKW_GADDR_CT(801297E0 /*mkw:801A9E84*/)    same; spelled separately where a constant expression is needed
 //
 // The /*mkw:...*/ comment records the upstream address tools/rebind-runtime.mjs mapped it from.
 

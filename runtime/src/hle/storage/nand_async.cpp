@@ -30,35 +30,35 @@
 NAND_ASYNC_FWD_BODY(NANDOpenAsync_HLE, NANDOpen_HLE,
     (uint32_t pathPtr, uint32_t fileInfoPtr, uint32_t mode, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, fileInfoPtr, mode))
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019C918, NANDOpenAsync_HLE, int32_t,
+PPC_NATIVE_OVERRIDE(801AC8D0 /*mkw:8019C918*/, NANDOpenAsync_HLE, int32_t,
     (uint32_t pathPtr, uint32_t fileInfoPtr, uint32_t mode, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, fileInfoPtr, mode, callbackPtr, commandBlockPtr));
 
 NAND_ASYNC_FWD_BODY(NANDCloseAsync_HLE, NANDClose_HLE,
     (uint32_t fileInfoPtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (fileInfoPtr))
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019CAEC, NANDCloseAsync_HLE, int32_t,
+PPC_NATIVE_OVERRIDE(801ACAC0 /*mkw:8019CAEC*/, NANDCloseAsync_HLE, int32_t,
     (uint32_t fileInfoPtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (fileInfoPtr, callbackPtr, commandBlockPtr));
 
 NAND_ASYNC_FWD_BODY_OKZERO(NANDReadAsync_HLE, NANDRead_HLE,
     (uint32_t fileInfoPtr, uint32_t bufferPtr, uint32_t length, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (fileInfoPtr, bufferPtr, length))
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019B80C, NANDReadAsync_HLE, int32_t,
+PPC_NATIVE_OVERRIDE(801AB790 /*mkw:8019B80C*/, NANDReadAsync_HLE, int32_t,
     (uint32_t fileInfoPtr, uint32_t bufferPtr, uint32_t length, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (fileInfoPtr, bufferPtr, length, callbackPtr, commandBlockPtr));
 
 NAND_ASYNC_FWD_BODY_OKZERO(NANDWriteAsync_HLE, NANDWrite_HLE,
     (uint32_t fileInfoPtr, uint32_t bufferPtr, uint32_t length, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (fileInfoPtr, bufferPtr, length))
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019B8EC, NANDWriteAsync_HLE, int32_t,
+PPC_NATIVE_OVERRIDE(801AB880 /*mkw:8019B8EC*/, NANDWriteAsync_HLE, int32_t,
     (uint32_t fileInfoPtr, uint32_t bufferPtr, uint32_t length, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (fileInfoPtr, bufferPtr, length, callbackPtr, commandBlockPtr));
 
 NAND_ASYNC_FWD_BODY_OKZERO(NANDSeekAsync_HLE, NANDSeek_HLE,
     (uint32_t fileInfoPtr, int32_t offset, int32_t whence, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (fileInfoPtr, offset, whence))
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019BA04, NANDSeekAsync_HLE, int32_t,
+PPC_NATIVE_OVERRIDE(801AB900 /*mkw:8019BA04*/, NANDSeekAsync_HLE, int32_t,
     (uint32_t fileInfoPtr, int32_t offset, int32_t whence, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (fileInfoPtr, offset, whence, callbackPtr, commandBlockPtr));
 
@@ -79,15 +79,27 @@ extern "C" int32_t NANDGetType_HLE(uint32_t pathPtr, uint32_t outTypePtr);
 NAND_ASYNC_FWD_BODY(NANDPrivateOpenAsync_HLE, NANDOpen_HLE,
     (uint32_t pathPtr, uint32_t fileInfoPtr, uint32_t mode, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, fileInfoPtr, mode))
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019C990, NANDPrivateOpenAsync_HLE, int32_t,
+PPC_NATIVE_OVERRIDE(801AC950 /*mkw:8019C990*/, NANDPrivateOpenAsync_HLE, int32_t,
     (uint32_t pathPtr, uint32_t fileInfoPtr, uint32_t mode, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, fileInfoPtr, mode, callbackPtr, commandBlockPtr));
 
-NAND_ASYNC_FWD_BODY(NANDPrivateSafeOpenAsync_HLE, NANDSafeOpen_HLE,
+// SDWP18 nandSafeOpenAsync stores open flag 3 when the command block's async flag (+0xB8) is 0 and 5 when it
+// is set (801AD014-801AD030, 801AD0F0-801AD114); NANDSafeCloseAsync 801AD160 then accepts only 5 on the async
+// path (cmplwi 5 at 801AD1C4, else -8). The async entry therefore marks a successful open with flag 5.
+static int32_t NANDSafeOpenAsyncBody(uint32_t pathPtr, uint32_t fileInfoPtr, uint32_t mode,
+                                     uint32_t tempBufferPtr, uint32_t tempBufferSize) {
+    const int32_t result = NANDSafeOpen_HLE(pathPtr, fileInfoPtr, mode, tempBufferPtr, tempBufferSize);
+    if (result == NAND_RESULT_OK) {
+        Memory::Write8(fileInfoPtr + 0x8a, NAND_OPEN_FLAG_SAFE_OPEN_ASYNC);
+    }
+    return result;
+}
+
+NAND_ASYNC_FWD_BODY(NANDPrivateSafeOpenAsync_HLE, NANDSafeOpenAsyncBody,
     (uint32_t pathPtr, uint32_t fileInfoPtr, uint32_t mode, uint32_t tempBufferPtr, uint32_t tempBufferSize,
      uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, fileInfoPtr, mode, tempBufferPtr, tempBufferSize))
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019D104, NANDPrivateSafeOpenAsync_HLE, int32_t,
+PPC_NATIVE_OVERRIDE(801ACB50 /*mkw:8019D104*/, NANDPrivateSafeOpenAsync_HLE, int32_t,
     (uint32_t pathPtr, uint32_t fileInfoPtr, uint32_t mode, uint32_t tempBufferPtr, uint32_t tempBufferSize,
      uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, fileInfoPtr, mode, tempBufferPtr, tempBufferSize, callbackPtr, commandBlockPtr));
@@ -95,42 +107,42 @@ LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019D104, NANDPrivateSafeOpenAsync_HLE, int32_t
 NAND_ASYNC_FWD_BODY(NANDSafeCloseAsync_HLE, NANDSafeClose_HLE,
     (uint32_t fileInfoPtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (fileInfoPtr))
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019D720, NANDSafeCloseAsync_HLE, int32_t,
+PPC_NATIVE_OVERRIDE(801AD160 /*mkw:8019D720*/, NANDSafeCloseAsync_HLE, int32_t,
     (uint32_t fileInfoPtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (fileInfoPtr, callbackPtr, commandBlockPtr));
 
 NAND_ASYNC_FWD_BODY(NANDPrivateCreateAsync_HLE, NANDCreate_HLE,
     (uint32_t pathPtr, uint32_t perm, uint32_t attr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, perm, attr))
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019B524, NANDPrivateCreateAsync_HLE, int32_t,
+PPC_NATIVE_OVERRIDE(801AB3B0 /*mkw:8019B524*/, NANDPrivateCreateAsync_HLE, int32_t,
     (uint32_t pathPtr, uint32_t perm, uint32_t attr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, perm, attr, callbackPtr, commandBlockPtr));
 
 NAND_ASYNC_FWD_BODY(NANDPrivateCreateDirAsync_HLE, NANDCreateDir_HLE,
     (uint32_t pathPtr, uint32_t perm, uint32_t attr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, perm, attr))
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019BCC8, NANDPrivateCreateDirAsync_HLE, int32_t,
+PPC_NATIVE_OVERRIDE(801ABBD0 /*mkw:8019BCC8*/, NANDPrivateCreateDirAsync_HLE, int32_t,
     (uint32_t pathPtr, uint32_t perm, uint32_t attr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, perm, attr, callbackPtr, commandBlockPtr));
 
 NAND_ASYNC_FWD_BODY(NANDPrivateDeleteAsync_HLE, NANDDelete_HLE,
     (uint32_t pathPtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr))
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019B6E4, NANDPrivateDeleteAsync_HLE, int32_t,
+PPC_NATIVE_OVERRIDE(801AB660 /*mkw:8019B6E4*/, NANDPrivateDeleteAsync_HLE, int32_t,
     (uint32_t pathPtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, callbackPtr, commandBlockPtr));
 
 NAND_ASYNC_FWD_BODY(NANDPrivateGetStatusAsync_HLE, NANDGetStatus_HLE,
     (uint32_t pathPtr, uint32_t statusPtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, statusPtr))
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019C448, NANDPrivateGetStatusAsync_HLE, int32_t,
+PPC_NATIVE_OVERRIDE(801AC2D0 /*mkw:8019C448*/, NANDPrivateGetStatusAsync_HLE, int32_t,
     (uint32_t pathPtr, uint32_t statusPtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, statusPtr, callbackPtr, commandBlockPtr));
 
 NAND_ASYNC_FWD_BODY(NANDPrivateGetTypeAsync_HLE, NANDGetType_HLE,
     (uint32_t pathPtr, uint32_t outTypePtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, outTypePtr))
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019E7B4, NANDPrivateGetTypeAsync_HLE, int32_t,
+PPC_NATIVE_OVERRIDE(801AE590 /*mkw:8019E7B4*/, NANDPrivateGetTypeAsync_HLE, int32_t,
     (uint32_t pathPtr, uint32_t outTypePtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, outTypePtr, callbackPtr, commandBlockPtr));
 
@@ -416,9 +428,9 @@ extern "C" int32_t NANDSafeClose_HLE(uint32_t fileInfoPtr) {
         return result;
     }
 
-    Memory::Write8(fileInfoPtr + 0x8a,
-                   (openFlag == NAND_OPEN_FLAG_SAFE_OPEN) ? NAND_OPEN_FLAG_SAFE_CLOSED
-                                                          : NAND_OPEN_FLAG_SAFE_CLOSED_ASYNC);
+    // SDWP18 stores 4 on both completion paths of NANDSafeCloseAsync (801AD3CC, 801AD470); the 6 of other SDK
+    // builds does not occur in this game.
+    Memory::Write8(fileInfoPtr + 0x8a, NAND_OPEN_FLAG_SAFE_CLOSED);
     return NAND_RESULT_OK;
 }
 LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8019CF28, NANDSafeClose_HLE, int32_t, (uint32_t fileInfoPtr), (fileInfoPtr));

@@ -1402,7 +1402,7 @@ int RunGenerateDataInit()
     var runtimeConfigOutput = loadedProject.Output.RuntimeConfig;
     var dolPath = loadedProject.Inputs.Dol.Path;
 
-    var dol = DolFile.Load(dolPath);
+    var dol = LoadDol();
     
     // Generate runtime configuration header with the manifest's SDA base pointers
     var (dataInitSda1Base, dataInitSda2Base) = loadedProject.RequireSdaBases();
@@ -2122,7 +2122,14 @@ ProgramImage LoadImage()
 
 DolFile LoadDol()
 {
-    return DolFile.Load(RequireProject().Inputs.Dol.Path);
+    var inputs = RequireProject().Inputs;
+    var dol = DolFile.Load(inputs.Dol.Path);
+    if (inputs.RelLayout is { } relLayout)
+    {
+        // REL modules linked ahead of time (tools/rel-link.mjs) at pinned addresses: translated like DOL sections.
+        dol = dol.WithExtraSections(Translator.Core.Parsing.Rel.RelLayout.LoadSections(relLayout, dol.Sections.Count));
+    }
+    return dol;
 }
 
 static uint ParseAddress(string text) => GuestTargetParser.ParseHexAddress(text);

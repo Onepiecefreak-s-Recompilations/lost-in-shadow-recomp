@@ -202,7 +202,7 @@ extern "C" void SelectThread_801a9c08(CpuContext* ctx)
             const uint16_t modeFlags = ::Memory::Read16(runningContext + 0x1A2u);
             if ((modeFlags & 0x0002u) == 0) {
                 cpu->gpr[3] = runningContext;
-                LIS_TODO(MKW_GUEST_FUNC, 801A1ED8)(cpu);
+                MKW_GUEST_FUNC(80121700 /*mkw:801A1ED8*/)(cpu);
                 if (cpu->gpr[3] != 0) {
                     cpu->gpr[3] = 0;
                     return;
@@ -376,7 +376,7 @@ extern "C" void SelectThread_801a9c08(CpuContext* ctx)
     OS__LoadContext_801a1f58(cpu);
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A9C08, SelectThread_801a9c08, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80129550 /*mkw:801A9C08*/, SelectThread_801a9c08, (CpuContext* ctx), (ctx));
 
 // ============================================================================
 // OSWakeupThread HLE - drain a thread queue and mark threads runnable
@@ -454,6 +454,42 @@ extern "C" void OSWakeupThread_HLE_801aaaa4(CpuContext* ctx)
     WakeupThreadQueue(ctx, true);
 }
 
+// Ported from the One Piece Unlimited Adventure recompilation (shared vault: synthesis/shared-hle-runtime). No caller in
+// Lost in Shadow yet; a GXSetDrawDone / frame-pacing HLE can call it once per frame.
+// OSYieldThread semantics for the running guest thread: if a READY thread of equal or higher priority waits in the
+// run queue (RunQueueBits), put the running thread at the tail of its priority queue and switch (SelectThread(TRUE)).
+// On hardware an equal-priority thread gets the CPU whenever an interrupt-woken higher-priority thread (the sound
+// thread, every 3 ms) preempts the running one: SelectThread re-queues the preempted thread at the tail. The
+// recompilation wakes those threads from host-side service points, so a busy guest thread that never blocks would
+// starve its peers; callers give the guest a once-per-frame preemption point instead.
+extern "C" void OS_HLE_YieldToReadyPeers(CpuContext* ctx)
+{
+    CpuContext* cpu = ctx ? ctx : &GetPersistentCpuContext();
+    if (VI_HLE_IsAdvancingRetrace()) {
+        return;
+    }
+    const int32_t irqState = OS__DisableInterrupts_801a65ac();
+    try {
+        const uint32_t running = ::Memory::Read32(kOSRunningContextAddr);
+        if (running != 0 && running == ::Memory::Read32(kOSCurrentContextAddr) &&
+            ::Memory::Read32(kSchedulerIdleFlagAddr) == 0 && ::Memory::Read16(running + kThreadStateOffset) == 2) {
+            int32_t prio = static_cast<int32_t>(::Memory::Read32(running + 0x2D0u));
+            if (prio < 0) prio = 0;
+            if (prio > 31) prio = 31;
+            const uint32_t peersOrBetter = 0xFFFFFFFFu << (31 - prio);  // bits of priorities 0..prio
+            if ((::Memory::Read32(kSchedulerPendingFlagAddr) & peersOrBetter) != 0) {
+                const uint32_t savedR3 = cpu->gpr[3];
+                cpu->gpr[3] = 1;  // yield: skip the priority test, re-queue the running thread at the tail
+                SelectThread_801a9c08(cpu);
+                cpu->gpr[3] = savedR3;
+            }
+        }
+    } catch (const ::Memory::AccessViolation& e) {
+        LogMemoryError(RT_TAG_OS, "OS_HLE_YieldToReadyPeers", e);
+    }
+    OS__RestoreInterrupts_801a65d4(irqState);
+}
+
 void OS_HLE_WakeupThreadNoReschedule(CpuContext* ctx, uint32_t waitQueue)
 {
     CpuContext* cpu = ctx ? ctx : &GetPersistentCpuContext();
@@ -463,7 +499,7 @@ void OS_HLE_WakeupThreadNoReschedule(CpuContext* ctx, uint32_t waitQueue)
     cpu->gpr[3] = savedR3;
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801AAAA4, OSWakeupThread_HLE_801aaaa4, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(8012A390 /*mkw:801AAAA4*/, OSWakeupThread_HLE_801aaaa4, (CpuContext* ctx), (ctx));
 
 extern "C" void OSSleepThread_HLE_801aa9b8(CpuContext* ctx);
 
@@ -515,7 +551,7 @@ extern "C" void OSLockMutex_HLE_801a7ee4(CpuContext* ctx)
 
     OS__RestoreInterrupts_801a65d4(irqState);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A7EE4, OSLockMutex_HLE_801a7ee4, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80126F90 /*mkw:801A7EE4*/, OSLockMutex_HLE_801a7ee4, (CpuContext* ctx), (ctx));
 
 extern "C" void OSUnlockMutex_HLE_801a7fc0(CpuContext* ctx)
 {
@@ -561,5 +597,5 @@ extern "C" void OSUnlockMutex_HLE_801a7fc0(CpuContext* ctx)
 
     OS__RestoreInterrupts_801a65d4(irqState);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A7FC0, OSUnlockMutex_HLE_801a7fc0, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80127070 /*mkw:801A7FC0*/, OSUnlockMutex_HLE_801a7fc0, (CpuContext* ctx), (ctx));
 

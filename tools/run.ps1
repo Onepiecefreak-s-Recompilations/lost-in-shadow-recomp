@@ -1,5 +1,7 @@
 # Runs the recompiled game executable for a bounded time and keeps its log.
-#   powershell -File tools/run.ps1 [-Seconds 20] [-Headless] [-Shot] [-ShotAt '10,14'] [-Exe <path>] [-ConfigExtra <toml>]
+#   powershell -File tools/run.ps1 [-Seconds 20] [-Headless] [-Shot] [-ShotAt '10,14'] [-Exe <path>] [-ConfigExtra <toml>] [-FreshSave]
+# -FreshSave deletes the game's save (UserData/nand/title/00010000/53445750) first, so a scripted run
+# (LIS_INPUT_SCRIPT) takes the new-game path (Difficulty, opening movie) instead of loading the save.
 # Uses the portable layout of the runtime: build/native/portable.txt marks the root, so Config.toml, NAND,
 # cache and logs live in build/native/UserData. The disc is served from the extracted tree data/extract/DATA at the repo root
 # (paths.dvd_root); NAND saves go to build/native/UserData/nand. Output: build/logs/run.log.
@@ -9,7 +11,8 @@ param(
     [switch] $Shot,          # capture the game window to build/logs/run.png right before the timeout
     [string] $ShotAt = '',   # extra captures at these seconds, e.g. '10,14.5,20' -> build/logs/run_<sec>.png
     [string] $Exe = '',
-    [string] $ConfigExtra = ''   # TOML appended to the generated Config.toml, e.g. "[video]`nshow_fps = false"
+    [string] $ConfigExtra = '',  # TOML appended to the generated Config.toml, e.g. "[video]`nshow_fps = false"
+    [switch] $FreshSave          # delete the game's save in the portable NAND before the run
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -29,6 +32,10 @@ if ($running) { Write-Error "$exeName is already running (pid $($running.Id -joi
 
 $userData = Join-Path $native 'UserData'
 New-Item -ItemType Directory -Force $userData, (Join-Path $userData 'nand') | Out-Null
+if ($FreshSave) {
+    $save = Join-Path $userData 'nand/title/00010000/53445750'
+    if (Test-Path $save) { Remove-Item -Recurse -Force $save; Write-Host "[lis-run] removed the game's save ($save)" }
+}
 Set-Content -Encoding ascii (Join-Path $native 'portable.txt') 'Lost in Shadow Recomp portable root (tools/run.ps1)'
 # The game's SC library runs translated and reads /shared2/sys/SYSCONF at boot (SCInit); its IPL.LNG picks the
 # game's language. Whether SDWP18 boots without it is not checked yet. Seed it from LIS_SYSCONF or the local

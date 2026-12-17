@@ -21,10 +21,10 @@ namespace {
 constexpr uint32_t kDefaultSampleRate = 32000u;
 constexpr uint32_t kAudioChannels = 2u;
 constexpr uint32_t kBytesPerSample = 2u;
-const uint32_t kAIInitializedAddr = LIS_TODO(MKW_GADDR, 80386448);
-const uint32_t kAICallbackBusyAddr = LIS_TODO(MKW_GADDR, 8038644C);
-const uint32_t kAICallbackStackSwitchAddr = LIS_TODO(MKW_GADDR, 8038647C);
-const uint32_t kAIDmaCallbackAddr = LIS_TODO(MKW_GADDR, 80386480);
+const uint32_t kAIInitializedAddr = MKW_GADDR(8061AD70 /*mkw:80386448*/);
+const uint32_t kAICallbackBusyAddr = MKW_GADDR(8061AD74 /*mkw:8038644C*/);
+const uint32_t kAICallbackStackSwitchAddr = MKW_GADDR(8061ADA4 /*mkw:8038647C*/);
+const uint32_t kAIDmaCallbackAddr = MKW_GADDR(8061ADA8 /*mkw:80386480*/);
 
 // Max completed 3 ms DMA blocks delivered per tick. Draining several at once catches up
 // backlog from a long frame without letting a large stall spiral into an unbounded loop.
@@ -124,7 +124,7 @@ extern "C" void AIClockInit_801A1138(uint32_t clock_mode)
     }
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A1138, AIClockInit_801A1138, (uint32_t clock_mode), (clock_mode));
+PPC_NATIVE_OVERRIDE_VOID(80120900 /*mkw:801A1138*/, AIClockInit_801A1138, (uint32_t clock_mode), (clock_mode));
 
 extern "C" void OSInitAudioSystem_801A1358()
 {
@@ -136,7 +136,7 @@ extern "C" void OSInitAudioSystem_801A1358()
     }
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A1358, OSInitAudioSystem_801A1358, (), ());
+PPC_NATIVE_OVERRIDE_VOID(80120B20 /*mkw:801A1358*/, OSInitAudioSystem_801A1358, (), ());
 
 extern "C" void OSStopAudioSystem_801A1520()
 {
@@ -150,7 +150,7 @@ extern "C" void OSStopAudioSystem_801A1520()
     AxDspHle::Stop();
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A1520, OSStopAudioSystem_801A1520, (), ());
+PPC_NATIVE_OVERRIDE_VOID(80120CF0 /*mkw:801A1520*/, OSStopAudioSystem_801A1520, (), ());
 
 
 
@@ -185,7 +185,7 @@ extern "C" void AIInit_801240b0(uint32_t callback_stack_switch)
     }
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801240B0, AIInit_801240b0, (uint32_t callback_stack_switch), (callback_stack_switch));
+PPC_NATIVE_OVERRIDE_VOID(8013D8A0 /*mkw:801240B0*/, AIInit_801240b0, (uint32_t callback_stack_switch), (callback_stack_switch));
 
 extern "C" uint32_t AICheckInit_80124094()
 {
@@ -193,7 +193,7 @@ extern "C" uint32_t AICheckInit_80124094()
     Memory::TryRead32(kAIInitializedAddr, initialized);
     return initialized;
 }
-LIS_UNBOUND(REGISTER_NATIVE_FUNCTION, 0x80124094, AICheckInit_80124094);
+REGISTER_NATIVE_FUNCTION(0x8013D870 /*mkw:80124094*/, AICheckInit_80124094);
 
 
 
@@ -203,19 +203,19 @@ extern "C" void DSPInit_8015d444()
     RT_LOG(RT_TAG_AUDIO) << "DSPInit_8015d444 called: DSP hardware boundary initialized (HLE)" << std::endl;
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8015D444, DSPInit_8015d444, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8013DD70 /*mkw:8015D444*/, DSPInit_8015d444, (), ());
 
 extern "C" uint32_t DSPCheckInit_8015d504()
 {
     return AxDspHle::CheckInit();
 }
-LIS_UNBOUND(REGISTER_NATIVE_FUNCTION, 0x8015D504, DSPCheckInit_8015d504);
+REGISTER_NATIVE_FUNCTION(0x8013DE30 /*mkw:8015D504*/, DSPCheckInit_8015d504);
 
 extern "C" uint32_t DSPAddTask_8015d50c(uint32_t task_ptr)
 {
     return AxDspHle::AddTask(task_ptr);
 }
-LIS_UNBOUND(REGISTER_NATIVE_FUNCTION, 0x8015D50C, DSPAddTask_8015d50c);
+REGISTER_NATIVE_FUNCTION(0x8013DE40 /*mkw:8015D50C*/, DSPAddTask_8015d50c);
 
 extern "C" void __DSP_boot_task_8015dc60(uint32_t task_ptr)
 {
@@ -224,7 +224,7 @@ extern "C" void __DSP_boot_task_8015dc60(uint32_t task_ptr)
               << std::hex << task_ptr << std::dec << std::endl;
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8015DC60, __DSP_boot_task_8015dc60, (uint32_t task_ptr), (task_ptr));
+PPC_NATIVE_OVERRIDE_VOID(8013E5A0 /*mkw:8015DC60*/, __DSP_boot_task_8015dc60, (uint32_t task_ptr), (task_ptr));
 
 
 extern "C" void __AXOutInitDSP_801269bc(CpuContext* ctx)
@@ -233,7 +233,7 @@ extern "C" void __AXOutInitDSP_801269bc(CpuContext* ctx)
     RT_LOG(RT_TAG_AUDIO) << "__AXOutInitDSP called: native AX/DSP HLE initialized." << std::endl;
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801269BC, __AXOutInitDSP_801269bc, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80151120 /*mkw:801269BC*/, __AXOutInitDSP_801269bc, (CpuContext* ctx), (ctx));
 
 
 
@@ -246,7 +246,7 @@ extern "C" void AIInitDMA_80123fcc(uint32_t start_addr, uint32_t length)
     g_ai.bytesLeft = g_ai.length;
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 80123FCC, AIInitDMA_80123fcc, (uint32_t start_addr, uint32_t length), (start_addr, length));
+PPC_NATIVE_OVERRIDE_VOID(8013D790 /*mkw:80123FCC*/, AIInitDMA_80123fcc, (uint32_t start_addr, uint32_t length), (start_addr, length));
 
 
 
@@ -264,7 +264,7 @@ extern "C" uint32_t AIRegisterDMACallback_80123f88(uint32_t callback)
     }
     return old_callback;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 80123F88, AIRegisterDMACallback_80123f88, uint32_t, (uint32_t callback), (callback));
+PPC_NATIVE_OVERRIDE(8013D740 /*mkw:80123F88*/, AIRegisterDMACallback_80123f88, uint32_t, (uint32_t callback), (callback));
 
 // AIStartDMA toggles the AI DMA control register on hardware. Keep the guest-visible
 // DMA state here and let the VI tick advance the hardware boundary.
@@ -282,28 +282,28 @@ extern "C" void AIStartDMA_80124048()
     }
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 80124048, AIStartDMA_80124048, (), ());
+PPC_NATIVE_OVERRIDE_VOID(8013D810 /*mkw:80124048*/, AIStartDMA_80124048, (), ());
 
 extern "C" uint32_t AIGetDMABytesLeft_8012405c()
 {
     std::lock_guard<std::mutex> lock(g_ai.mutex);
     return g_ai.bytesLeft;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8012405C, AIGetDMABytesLeft_8012405c, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(8013D830 /*mkw:8012405C*/, AIGetDMABytesLeft_8012405c, uint32_t, (), ());
 
 extern "C" uint32_t AIGetDMAStartAddr_8012406c()
 {
     std::lock_guard<std::mutex> lock(g_ai.mutex);
     return g_ai.registerStartAddr;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8012406C, AIGetDMAStartAddr_8012406c, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(8013D840 /*mkw:8012406C*/, AIGetDMAStartAddr_8012406c, uint32_t, (), ());
 
 extern "C" uint32_t AIGetDMALength_80124084()
 {
     std::lock_guard<std::mutex> lock(g_ai.mutex);
     return g_ai.length;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 80124084, AIGetDMALength_80124084, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(8013D860 /*mkw:80124084*/, AIGetDMALength_80124084, uint32_t, (), ());
 
 extern "C" uint32_t AIGetDSPSampleRate_8012409c()
 {
@@ -311,13 +311,13 @@ extern "C" uint32_t AIGetDSPSampleRate_8012409c()
     // SDK AIGetDSPSampleRate returns AIDFR^1: 0 for 32 kHz, 1 for 48 kHz.
     return (g_ai.sampleRate == 48000u) ? 1u : 0u;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8012409C, AIGetDSPSampleRate_8012409c, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(8013D880 /*mkw:8012409C*/, AIGetDSPSampleRate_8012409c, uint32_t, (), ());
 
 extern "C" void DSPSendMailToDSP_8015d430(uint32_t mail)
 {
     AxDspHle::SendMailToDSP(mail);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8015D430, DSPSendMailToDSP_8015d430, (uint32_t mail), (mail));
+PPC_NATIVE_OVERRIDE_VOID(8013DD50 /*mkw:8015D430*/, DSPSendMailToDSP_8015d430, (uint32_t mail), (mail));
 
 extern "C" void SoundPlayerSetVolume_800a35e0(uint32_t soundPlayer, float volume)
 {
@@ -331,25 +331,25 @@ extern "C" uint32_t DSPCheckMailToDSP_8015d3fc()
 {
     return AxDspHle::CheckMailToDSP();
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8015D3FC, DSPCheckMailToDSP_8015d3fc, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(8013DD10 /*mkw:8015D3FC*/, DSPCheckMailToDSP_8015d3fc, uint32_t, (), ());
 
 extern "C" uint32_t DSPCheckMailFromDSP_8015d40c()
 {
     return AxDspHle::CheckMailFromDSP();
 }
-LIS_UNBOUND(REGISTER_NATIVE_FUNCTION, 0x8015D40C, DSPCheckMailFromDSP_8015d40c);
+REGISTER_NATIVE_FUNCTION(0x8013DD20 /*mkw:8015D40C*/, DSPCheckMailFromDSP_8015d40c);
 
 extern "C" uint32_t DSPReadMailFromDSP_8015d41c()
 {
     return AxDspHle::ReadMailFromDSP();
 }
-LIS_UNBOUND(REGISTER_NATIVE_FUNCTION, 0x8015D41C, DSPReadMailFromDSP_8015d41c);
+REGISTER_NATIVE_FUNCTION(0x8013DD30 /*mkw:8015D41C*/, DSPReadMailFromDSP_8015d41c);
 
 extern "C" uint32_t DSPAssertTask_8015d57c(uint32_t taskPtr)
 {
     return AxDspHle::AssertTask(taskPtr);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8015D57C, DSPAssertTask_8015d57c, uint32_t, (uint32_t taskPtr), (taskPtr));
+PPC_NATIVE_OVERRIDE(8013DEB0 /*mkw:8015D57C*/, DSPAssertTask_8015d57c, uint32_t, (uint32_t taskPtr), (taskPtr));
 
 // Each delivered block runs the AI DMA callback and deferred AX task callbacks before the
 // next block, preserving the SoundThread/DSP interleave order real hardware provides.

@@ -202,4 +202,4 @@ extern "C" void OS__Report_801a25d0(CpuContext* ctx)
     HLE_LogOSReport(ctx, fmt_str);
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A25D0, OS__Report_801a25d0, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80121CF0 /*mkw:801A25D0*/, OS__Report_801a25d0, (CpuContext* ctx), (ctx));

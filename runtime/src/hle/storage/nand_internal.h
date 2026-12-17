@@ -87,9 +87,10 @@ uint32_t CurrentMkwTitleIdLo();
 std::string CurrentNandDataDir();
 // The guest SDK working directory (NAND_currentDir), falling back to the data dir.
 std::string CurrentNandWorkingDir();
-// LIS_TODO: guest address of the SDK's NAND_currentDir in SDWP18 main.dol (nandGenerateAbsPath / nandChangeDir),
-// not measured yet. 0 = unknown: NANDInit does not seed it and CurrentNandWorkingDir() answers with the data dir.
-inline constexpr uint32_t kNandCurrentDirAddress = 0x00000000u;
+// Guest address of the SDK's NAND current directory (s_currentDir) in SDWP18 main.dol: 64 bytes in .data, initially
+// "/"; NANDInit copies the home dir (s_homeDir 805CA680) into it at 801AE0A8 and nandGenerateAbsPath 801ADED8
+// resolves relative paths against it.
+inline constexpr uint32_t kNandCurrentDirAddress = 0x803BC280u;
 const std::filesystem::path& GetNandBasePath();
 std::filesystem::path TranslateNandPath(const char* wiiPath);
 

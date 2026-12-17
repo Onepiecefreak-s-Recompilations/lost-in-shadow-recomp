@@ -1,5 +1,6 @@
 #include "memory.h"
 #include "hle/hollywood_gpio.h"
+#include "guest_abi/rel_region.h"
 
 #include <algorithm>
 #include <array>
@@ -490,6 +491,14 @@ Memory::Config Memory::Config::WiiDefaults() {
         .name = "MEM2_UNCACHED",
         .baseAddress = Memory::kMem2UncachedBase,
         .sizeBytes = Memory::kMem2Size,
+    });
+
+    // REL region: the pinned slots of the game's REL modules (guest_abi/rel_region.h, tools/rel-link.mjs). It sits
+    // right above MEM1 but has its own backing store, so the game's MEM1 size (and its arena) is unchanged.
+    config.regions.push_back(RegionConfig{
+        .name = "REL",
+        .baseAddress = GuestRegion::kRelRegionBase,
+        .sizeBytes = GuestRegion::kRelRegionSize,
     });
 
     // Locked cache (THP decoder fast RAM) is really 16KB at 0xE0000000, but a sub-page mapping can

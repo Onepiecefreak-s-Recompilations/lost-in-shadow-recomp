@@ -333,8 +333,8 @@ void SystemBridge::Initialize() {
     RT_LOG(RT_TAG_RUNTIME) << "Running static constructors for main DOL..." << std::endl;
 
     // The game's own __start -> __init_user -> __init_cpp walks .ctors itself, so the runtime must not construct
-    // the DOL's statics a second time: the range is empty on purpose. LIS_TODO: confirm on SDWP18 that __init_cpp
-    // walks .ctors (data2 0x802FE280, 0xA0 bytes, per the DOL header; to be checked in Ghidra).
+    // the DOL's statics a second time: the range is empty on purpose. Confirmed on SDWP18: __start calls __init_user
+    // 8012D6F0, which calls __init_cpp 8012D710; it calls each word of _ctors (data2 0x802FE280) until it reads 0.
     const uint32_t dolCtorStart = 0x802FE280u;
     const uint32_t dolCtorEnd = dolCtorStart;
 

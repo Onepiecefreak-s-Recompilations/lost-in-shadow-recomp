@@ -1,4 +1,5 @@
 #include "hle_stubs.h"
+extern "C" void DVD_HLE_DrainCompletions();
 #include "memory.h"
 #include "abi_bridge.h"
 #include "guest_interrupt_context.h"
@@ -100,6 +101,9 @@ struct ViState {
     uint32_t viYOrigin = 0;
     uint32_t xfbWidth = 640;
     uint32_t xfbHeight = 480;
+    // VIGetScanMode: 0 interlaced, 1 non-interlaced, 2 progressive (low two bits of the configured VITVMode).
+    // Interlaced until a VIConfigure says otherwise, as on a console without a component cable.
+    uint32_t scanMode = 0;
     bool fieldOdd = false;
     Clock::time_point lastRetrace = Clock::now();
     std::chrono::microseconds retraceInterval{16666us}; // ~60 Hz
@@ -123,6 +127,7 @@ struct ViState {
     uint32_t pendingViYOrigin = 0;
     uint32_t pendingXfbWidth = 640;
     uint32_t pendingXfbHeight = 480;
+    uint32_t pendingScanMode = 0;
     std::chrono::microseconds pendingRetraceInterval{16666us};
     
     // Set by VIFlush(); cleared after commit in AdvanceRetrace
@@ -134,19 +139,19 @@ ViState g_vi;
 
 
 // Guest-side state addresses used by the SDK's VI globals.
-const uint32_t kViInitializedFlagAddr   = LIS_TODO(MKW_GADDR, 80386B38);
-const uint32_t kViTvFormatAddr          = LIS_TODO(MKW_GADDR, 80386BA8);
-const uint32_t kViRenderWidthAddr       = LIS_TODO(MKW_GADDR, 80350864);
-const uint32_t kViRenderHeightAddr      = LIS_TODO(MKW_GADDR, 80350866);
-const uint32_t kViXfbWidthAddr          = LIS_TODO(MKW_GADDR, 80350872);
-const uint32_t kViXfbHeightAddr         = LIS_TODO(MKW_GADDR, 8035087C);
-const uint32_t kViRetraceCountAddr      = LIS_TODO(MKW_GADDR, 80386BE4); // matches VIWaitForRetrace/handler
-const uint32_t kViTimingGuardAddr       = LIS_TODO(MKW_GADDR, 80386B44);
-const uint32_t kViPreRetraceCallback    = LIS_TODO(MKW_GADDR, 80386BB8);
-const uint32_t kViPostRetraceCallback   = LIS_TODO(MKW_GADDR, 80386BB4);
-const uint32_t kViNextFrameBufferAddr   = LIS_TODO(MKW_GADDR, 80386BA0);
-const uint32_t kViNextFrameBufferHwAddr = LIS_TODO(MKW_GADDR, 80350890);
-const uint32_t kViRetraceQueueAddr      = LIS_TODO(MKW_GADDR, 80386BC0); // Thread queue for VIWaitForRetrace
+const uint32_t kViInitializedFlagAddr   = MKW_GADDR(8061AC80 /*mkw:80386B38*/);
+const uint32_t kViTvFormatAddr          = MKW_GADDR(8061ACF0 /*mkw:80386BA8*/);
+const uint32_t kViRenderWidthAddr       = MKW_GADDR(8056ED94 /*mkw:80350864*/);
+const uint32_t kViRenderHeightAddr      = MKW_GADDR(8056ED96 /*mkw:80350866*/);
+const uint32_t kViXfbWidthAddr          = MKW_GADDR(8056EDA2 /*mkw:80350872*/);
+const uint32_t kViXfbHeightAddr         = MKW_GADDR(8056EDAC /*mkw:8035087C*/);
+const uint32_t kViRetraceCountAddr      = MKW_GADDR(8061AD2C /*mkw:80386BE4*/); // matches VIWaitForRetrace/handler
+const uint32_t kViTimingGuardAddr       = MKW_GADDR(8061AC8C /*mkw:80386B44*/);
+const uint32_t kViPreRetraceCallback    = MKW_GADDR(8061AD00 /*mkw:80386BB8*/);
+const uint32_t kViPostRetraceCallback   = MKW_GADDR(8061ACFC /*mkw:80386BB4*/);
+const uint32_t kViNextFrameBufferAddr   = MKW_GADDR(8061ACE8 /*mkw:80386BA0*/);
+const uint32_t kViNextFrameBufferHwAddr = MKW_GADDR(8056EDC0 /*mkw:80350890*/);
+const uint32_t kViRetraceQueueAddr      = MKW_GADDR(8061AD08 /*mkw:80386BC0*/); // Thread queue for VIWaitForRetrace
 
 std::chrono::microseconds IntervalForFormat(uint32_t tvFormat) {
     // NTSC-ish defaults to 60 Hz; PAL uses 50 Hz.
@@ -292,6 +297,7 @@ void AdvanceRetrace(CpuContext* ctx, Clock::time_point retraceStamp, bool servic
             g_vi.viYOrigin = g_vi.pendingViYOrigin;
             g_vi.xfbWidth = g_vi.pendingXfbWidth;
             g_vi.xfbHeight = g_vi.pendingXfbHeight;
+            g_vi.scanMode = g_vi.pendingScanMode;
             g_vi.retraceInterval = g_vi.pendingRetraceInterval;
             
             // Clear flush armed flag
@@ -333,6 +339,8 @@ void AdvanceRetrace(CpuContext* ctx, Clock::time_point retraceStamp, bool servic
     }
 
     if (ctx) {
+        // Queued DVD read completions (storage/dvd.cpp) arrive at least once a frame, as the drive's interrupt would.
+        DVD_HLE_DrainCompletions();
         ctx->gpr[3] = retraceValue;
         if (preCb) {
             InvokeIndirectCpu(preCb, ctx);
@@ -631,13 +639,13 @@ extern "C" void VIInit_HLE_801b94a4(CpuContext* ctx)
 {
     SeedViStateForInit(ctx, "VIInit_801b94a4");
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801B94A4, VIInit_HLE_801b94a4, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80139260 /*mkw:801B94A4*/, VIInit_HLE_801b94a4, (CpuContext* ctx), (ctx));
 
 extern "C" void __VIInit_HLE_801b9294(CpuContext* ctx)
 {
     SeedViStateForInit(ctx, "__VIInit_801b9294");
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801B9294, __VIInit_HLE_801b9294, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80139060 /*mkw:801B9294*/, __VIInit_HLE_801b9294, (CpuContext* ctx), (ctx));
 
 // -----------------------------------------------------------------------------
 // Helper stubs referenced by VIInit switch cases (case D variants).
@@ -680,7 +688,7 @@ extern "C" void VISetPreRetraceCallback_HLE_801b90f4(CpuContext* ctx)
     }
     ViSetR3(ctx, prev);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801B90F4, VISetPreRetraceCallback_HLE_801b90f4, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80138EA0 /*mkw:801B90F4*/, VISetPreRetraceCallback_HLE_801b90f4, (CpuContext* ctx), (ctx));
 
 // -----------------------------------------------------------------------------
 // VISetPostRetraceCallback (0x801B9138)
@@ -698,7 +706,7 @@ extern "C" void VISetPostRetraceCallback_HLE_801b9138(CpuContext* ctx)
     }
     ViSetR3(ctx, prev);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801B9138, VISetPostRetraceCallback_HLE_801b9138, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80138EF0 /*mkw:801B9138*/, VISetPostRetraceCallback_HLE_801b9138, (CpuContext* ctx), (ctx));
 
 // -----------------------------------------------------------------------------
 // VIGetDTVStatus (0x801BAD38)
@@ -708,7 +716,26 @@ extern "C" void VIGetDTVStatus_HLE_801bad38(CpuContext* ctx)
 {
     ViSetR3(ctx, 0); // return 0 -> not ready / disabled
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801BAD38, VIGetDTVStatus_HLE_801bad38, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(8013AB90 /*mkw:801BAD38*/, VIGetDTVStatus_HLE_801bad38, (CpuContext* ctx), (ctx));
+
+// -----------------------------------------------------------------------------
+// VIGetScanMode (SDWP18 0x8013AB30; no MKWii registration). The game's main calls it right after VIInit
+// (bl at 80006980). SDWP18 reads VICLK (0xCC00206C) and returns 2 when bit 0 is set, else bit 2 (NIN) of the
+// display configuration register 0xCC002002 (1 = non-interlaced, 0 = interlaced). The runtime has no VI
+// registers, so the HLE answers from the committed VIConfigure mode.
+// -----------------------------------------------------------------------------
+extern "C" void VIGetScanMode_HLE_8013ab30(CpuContext* ctx)
+{
+    uint32_t scanMode = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_viMutex);
+        EnsureInitializedLocked();
+        scanMode = g_vi.scanMode;
+    }
+    ViSetR3(ctx, scanMode);
+}
+// Registered in hle/lis/vi_lis.cpp: LiS-native registrations live under hle/lis/, which tools/rebind-runtime.mjs
+// never rewrites.
 
 // -----------------------------------------------------------------------------
 // VIConfigure & related helpers: translate GXRenderModeObj into guest globals.
@@ -744,6 +771,8 @@ extern "C" void VIConfigure_HLE_801b9f6c(CpuContext* ctx)
         g_vi.pendingXfbWidth = renderMode.fbWidth;
         g_vi.pendingXfbHeight =
             renderMode.xfbHeight != 0 ? renderMode.xfbHeight : renderMode.efbHeight;
+        const uint32_t modeBits = static_cast<uint32_t>(renderMode.viTVmode) & 0x3u;
+        g_vi.pendingScanMode = modeBits == 2u ? 2u : (modeBits == 1u ? 1u : 0u);
     }
 
     {
@@ -753,7 +782,7 @@ extern "C" void VIConfigure_HLE_801b9f6c(CpuContext* ctx)
 
     ViSetR3(ctx, 0);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801B9F6C, VIConfigure_HLE_801b9f6c, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80139D40 /*mkw:801B9F6C*/, VIConfigure_HLE_801b9f6c, (CpuContext* ctx), (ctx));
 
 extern "C" void VIFlush_HLE_801ba9a4(CpuContext* ctx)
 {
@@ -790,7 +819,7 @@ extern "C" void VIFlush_HLE_801ba9a4(CpuContext* ctx)
 
     ViSetR3(ctx, 0);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801BA9A4, VIFlush_HLE_801ba9a4, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(8013A770 /*mkw:801BA9A4*/, VIFlush_HLE_801ba9a4, (CpuContext* ctx), (ctx));
 
 extern "C" void VISetNextFrameBuffer_HLE_801baab8(CpuContext* ctx)
 {
@@ -805,7 +834,7 @@ extern "C" void VISetNextFrameBuffer_HLE_801baab8(CpuContext* ctx)
     }
     ViSetR3(ctx, 0);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801BAAB8, VISetNextFrameBuffer_HLE_801baab8, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(8013A890 /*mkw:801BAAB8*/, VISetNextFrameBuffer_HLE_801baab8, (CpuContext* ctx), (ctx));
 
 extern "C" void VIGetNextFrameBuffer_HLE_801bab24(CpuContext* ctx)
 {
@@ -819,7 +848,7 @@ extern "C" void VIGetNextFrameBuffer_HLE_801bab24(CpuContext* ctx)
     ViSetR3(ctx, fb);
     VI_HLE_PollRetrace(ctx);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801BAB24, VIGetNextFrameBuffer_HLE_801bab24, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(8013A900 /*mkw:801BAB24*/, VIGetNextFrameBuffer_HLE_801bab24, (CpuContext* ctx), (ctx));
 
 extern "C" void VISetBlack_HLE_801bab2c(CpuContext* ctx)
 {
@@ -832,7 +861,7 @@ extern "C" void VISetBlack_HLE_801bab2c(CpuContext* ctx)
     }
     ViSetR3(ctx, 0);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801BAB2C, VISetBlack_HLE_801bab2c, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(8013A910 /*mkw:801BAB2C*/, VISetBlack_HLE_801bab2c, (CpuContext* ctx), (ctx));
 
 extern "C" void VIGetRetraceCount_HLE_801baba4(CpuContext* ctx)
 {
@@ -845,7 +874,7 @@ extern "C" void VIGetRetraceCount_HLE_801baba4(CpuContext* ctx)
     ViSetR3(ctx, count);
     VI_HLE_PollRetrace(ctx);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801BABA4, VIGetRetraceCount_HLE_801baba4, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(8013A990 /*mkw:801BABA4*/, VIGetRetraceCount_HLE_801baba4, (CpuContext* ctx), (ctx));
 
 extern "C" void VIGetNextField_HLE_801babac(CpuContext* ctx)
 {
@@ -858,7 +887,7 @@ extern "C" void VIGetNextField_HLE_801babac(CpuContext* ctx)
     ViSetR3(ctx, fieldOdd ? 1 : 0);
     VI_HLE_PollRetrace(ctx);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801BABAC, VIGetNextField_HLE_801babac, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(8013A9A0 /*mkw:801BABAC*/, VIGetNextField_HLE_801babac, (CpuContext* ctx), (ctx));
 
 extern "C" void VIGetCurrentLine_HLE_801bac48(CpuContext* ctx)
 {
@@ -881,7 +910,7 @@ extern "C" void VIGetCurrentLine_HLE_801bac48(CpuContext* ctx)
     }
     ViSetR3(ctx, line);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801BAC48, VIGetCurrentLine_HLE_801bac48, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(8013AA40 /*mkw:801BAC48*/, VIGetCurrentLine_HLE_801bac48, (CpuContext* ctx), (ctx));
 
 extern "C" void VIWaitForRetrace_HLE_801b99ec(CpuContext* ctx)
 {
@@ -928,4 +957,4 @@ extern "C" void VIWaitForRetrace_HLE_801b99ec(CpuContext* ctx)
     }
     ViSetR3(cpu, 0);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801B99EC, VIWaitForRetrace_HLE_801b99ec, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(801397B0 /*mkw:801B99EC*/, VIWaitForRetrace_HLE_801b99ec, (CpuContext* ctx), (ctx));

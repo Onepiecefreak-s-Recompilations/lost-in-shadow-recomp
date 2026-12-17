@@ -52,7 +52,7 @@ extern "C" void SCCheckStatus_Wrapper(CpuContext* ctx)
     constexpr int kMaxPumps = 64;
     for (int pump = 0; pump < kMaxPumps; ++pump) {
         NandProcessPendingCallbacks(ctx, 64);
-        GuestFunctions::NextTranslation(LIS_TODO(MKW_GADDR, 801B0220))(ctx);
+        GuestFunctions::NextTranslation(MKW_GADDR(801A9120 /*mkw:801B0220*/))(ctx);
         if (ctx->gpr[3] != kBusy) {
             return;
         }
@@ -60,7 +60,7 @@ extern "C" void SCCheckStatus_Wrapper(CpuContext* ctx)
     RT_LOGF(RT_TAG_HLE, "SCCheckStatus: SYSCONF load still busy after %d pumps\n", kMaxPumps);
 }
 
-LIS_UNBOUND(REGISTER_NATIVE_WRAPPER_AS, 0x801B0220, SCCheckStatus_Wrapper, "SCCheckStatus_Wrapper");
+REGISTER_NATIVE_WRAPPER_AS(0x801A9120 /*mkw:801B0220*/, SCCheckStatus_Wrapper, "SCCheckStatus_Wrapper");
 
 // 0x801B1BE4 -> SCGetAspectRatio()
 // Returns: 0 = 4:3, 1 = 16:9
@@ -69,7 +69,7 @@ extern "C" uint32_t SCGetAspectRatio_HLE()
     return RuntimeConfigFile::WidescreenEnabled(true) ? 1u : 0u;
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801B1BE4, SCGetAspectRatio_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(801AAA10 /*mkw:801B1BE4*/, SCGetAspectRatio_HLE, uint32_t, (), ());
 
 // 0x801B1CAC -> SCGetEuRgb60Mode()
 // Returns: 0 = PAL50, 1 = PAL60/RGB60
@@ -87,24 +87,18 @@ LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801B1CAC, SCGetEuRgb60Mode_HLE, uint32_t, (), (
 
 extern "C" uint32_t SCGetProductArea_HLE()
 {
-    return LookupProductRegion(LIS_TODO(MKW_GADDR, 8029CEB0), 5, 13,
+    return LookupProductRegion(MKW_GADDR(803BC170 /*mkw:8029CEB0*/), 5, 13,
                                RuntimeConsoleIdentity::Current().area);
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801B23A0, SCGetProductArea_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(801AAFD0 /*mkw:801B23A0*/, SCGetProductArea_HLE, uint32_t, (), ());
 
 extern "C" uint32_t SCGetProductCode_HLE()
 {
-    // Original SC storage for the six-byte CODE value.
-    const uint32_t kProductCodeAddress = LIS_TODO(MKW_GADDR, 803869E0);
-    const std::string& productCode = RuntimeConsoleIdentity::Current().productCode;
-    const size_t size = productCode.size() + 1;
-    if (!Memory::Contains(kProductCodeAddress, size)) {
-        return 0;
-    }
-    std::memcpy(Memory::GetPointer(kProductCodeAddress, size),
-                productCode.c_str(), size);
-    return kProductCodeAddress;
+    // SDWP18 does not link SCGetProductCode: the setting.txt reader 801AAE60 has only two callers
+    // (SCGetProductArea 801AAFF8, SCGetProductGameRegion 801AB088), so the SDK's CODE buffer (MKWii 803869E0)
+    // does not exist and this HLE is never registered (LIS_UNBOUND below). Kept for a game that links it.
+    return 0;
 }
 
 LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801B2424, SCGetProductCode_HLE, uint32_t, (), ());
@@ -121,11 +115,11 @@ LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801B2460, SCGetProductSN_HLE, uint32_t, (uint32
 
 extern "C" uint32_t SCGetProductGameRegion_HLE()
 {
-    return LookupProductRegion(LIS_TODO(MKW_GADDR, 8029CEF8), 4, 5, /* previous target: 5 regions (JP US EU KR CN), recheck on SDWP18 */
+    return LookupProductRegion(MKW_GADDR(803BC1B8 /*mkw:8029CEF8*/), 4, 5, /* previous target: 5 regions (JP US EU KR CN), recheck on SDWP18 */
                                RuntimeConsoleIdentity::Current().gameRegion);
 }
 
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801B24C8, SCGetProductGameRegion_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(801AB060 /*mkw:801B24C8*/, SCGetProductGameRegion_HLE, uint32_t, (), ());
 
 // These stubs report every title as installed, so a title-installed check never fails.
 

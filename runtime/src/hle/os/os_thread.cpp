@@ -205,7 +205,7 @@ void UnlockAllThreadMutexes(CpuContext* cpu, uint32_t threadPtr)
     }
     CpuContextScope scope(cpu);
     cpu->gpr[3] = threadPtr;
-    InvokeIndirectCpu(LIS_TODO(MKW_GADDR, 801A8088), cpu); // __OSUnlockAllMutex
+    InvokeIndirectCpu(MKW_GADDR(80127140 /*mkw:801A8088*/), cpu); // __OSUnlockAllMutex
 }
 
 // Shared tail of OSExitThread/OSCancelThread: clears context, delists if detached, marks
@@ -300,10 +300,10 @@ extern "C" void OSCreateThread_HLE_801a9e84(CpuContext* ctx)
             cpu->gpr[3] = threadPtr;
             cpu->gpr[4] = entryFunc;
             cpu->gpr[5] = alignedStack - 8;
-            InvokeIndirectCpu(LIS_TODO(MKW_GADDR, 801A20BC), cpu); // OSInitContext
+            InvokeIndirectCpu(MKW_GADDR(80121900 /*mkw:801A20BC*/), cpu); // OSInitContext
         }
 
-        ::Memory::Write32(threadPtr + 0x84u, LIS_TODO(MKW_GADDR, 801AA0F0)); // LR = OSExitThread
+        ::Memory::Write32(threadPtr + 0x84u, MKW_GADDR(80129A50 /*mkw:801AA0F0*/)); // LR = OSExitThread
         ::Memory::Write32(threadPtr + 0x0Cu, entryArg);    // r3 = argument
 
         // Stack info
@@ -316,11 +316,12 @@ extern "C" void OSCreateThread_HLE_801a9e84(CpuContext* ctx)
         ::Memory::Write32(threadPtr + 0x310u, 0);
         ::Memory::Write32(threadPtr + 0x314u, 0);
 
-        // Match the original OSCreateThread slow-path initialization that runs
-        // once scheduler globals are live. THP worker threads depend on these
-        // queue/list blocks being fully zeroed.
-        const uint32_t kSchedulerInitFlagAddr = LIS_TODO(MKW_GADDR, 80347130);
-        const uint32_t kThreadAttrSourceAddr = LIS_TODO(MKW_GADDR, 80385AA8);
+        // Match SDWP18 OSCreateThread (801297E0): when __OSErrorTable[OS_ERROR_FPE] is set (lwz 0x40 from
+        // 805689F0 at 801298AC), it enables FP exceptions in SRR1/mode, sets FPSCR from __OSFpscrEnableBits and
+        // fills the FPRs (thread+0x90) and paired singles (thread+0x1C8) with 0xFFFFFFFF, 0x100 bytes each
+        // (li r29,-1 at 80129828; ctr=2 loop of 0x80-byte stores at 801298EC-801299F8).
+        const uint32_t kSchedulerInitFlagAddr = MKW_GADDR(80568A30 /*mkw:80347130*/);  // __OSErrorTable[OS_ERROR_FPE]
+        const uint32_t kThreadAttrSourceAddr = MKW_GADDR(80619730 /*mkw:80385AA8*/);
         if (Memory::Contains(kSchedulerInitFlagAddr, 4) &&
             ::Memory::Read32(kSchedulerInitFlagAddr) != 0) {
             uint32_t srr1 = ::Memory::Read32(threadPtr + 0x19Cu);
@@ -336,9 +337,9 @@ extern "C" void OSCreateThread_HLE_801a9e84(CpuContext* ctx)
                 ::Memory::Write32(threadPtr + 0x194u, attr);
             }
 
-            for (uint32_t offset = 0; offset < 0x80u; offset += 4u) {
-                ::Memory::Write32(threadPtr + 0x90u + offset, 0);
-                ::Memory::Write32(threadPtr + 0x1C8u + offset, 0);
+            for (uint32_t offset = 0; offset < 0x100u; offset += 4u) {
+                ::Memory::Write32(threadPtr + 0x90u + offset, 0xFFFFFFFFu);
+                ::Memory::Write32(threadPtr + 0x1C8u + offset, 0xFFFFFFFFu);
             }
         }
 
@@ -376,7 +377,7 @@ extern "C" void OSCreateThread_HLE_801a9e84(CpuContext* ctx)
         cpu->gpr[3] = 0; // Return failure
     }
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801A9E84, OSCreateThread_HLE_801a9e84, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(801297E0 /*mkw:801A9E84*/, OSCreateThread_HLE_801a9e84, (CpuContext* ctx), (ctx));
 
 extern "C" void OSExitThread_HLE_801aa0f0(CpuContext* ctx)
 {
@@ -402,7 +403,7 @@ extern "C" void OSExitThread_HLE_801aa0f0(CpuContext* ctx)
 
     OS__RestoreInterrupts_801a65d4(irqState);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801AA0F0, OSExitThread_HLE_801aa0f0, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80129A50 /*mkw:801AA0F0*/, OSExitThread_HLE_801aa0f0, (CpuContext* ctx), (ctx));
 
 extern "C" void OSCancelThread_HLE_801aa1d4(CpuContext* ctx)
 {
@@ -444,7 +445,7 @@ extern "C" void OSCancelThread_HLE_801aa1d4(CpuContext* ctx)
 
     OS__RestoreInterrupts_801a65d4(irqState);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801AA1D4, OSCancelThread_HLE_801aa1d4, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80129B40 /*mkw:801AA1D4*/, OSCancelThread_HLE_801aa1d4, (CpuContext* ctx), (ctx));
 
 extern "C" void OSJoinThread_HLE_801aa3ac(CpuContext* ctx)
 {
@@ -503,7 +504,7 @@ extern "C" void OSJoinThread_HLE_801aa3ac(CpuContext* ctx)
     OS__RestoreInterrupts_801a65d4(irqState);
     cpu->gpr[3] = result;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801AA3AC, OSJoinThread_HLE_801aa3ac, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80129D20 /*mkw:801AA3AC*/, OSJoinThread_HLE_801aa3ac, (CpuContext* ctx), (ctx));
 
 extern "C" void OSDetachThread_HLE_801aa4ec(CpuContext* ctx)
 {
@@ -589,7 +590,7 @@ extern "C" void OSSuspendThread_HLE_801aa6a8(CpuContext* ctx)
 
     OS__RestoreInterrupts_801a65d4(irqState);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801AA6A8, OSSuspendThread_HLE_801aa6a8, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(8012A110 /*mkw:801AA6A8*/, OSSuspendThread_HLE_801aa6a8, (CpuContext* ctx), (ctx));
 
 // OSResumeThread (0x801aa58c)
 // Resumes a suspended thread, making it eligible for scheduling.
@@ -692,4 +693,4 @@ extern "C" void OSResumeThread_HLE_801aa58c(CpuContext* ctx)
     
     OS__RestoreInterrupts_801a65d4(irqState);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801AA58C, OSResumeThread_HLE_801aa58c, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(80129E70 /*mkw:801AA58C*/, OSResumeThread_HLE_801aa58c, (CpuContext* ctx), (ctx));

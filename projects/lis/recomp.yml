@@ -11,7 +11,9 @@ project:
 
 memory:
   base: 0x80000000
-  size: 0x01800000          # MEM1 (24 MiB); DOL + bss end at 0x8061EF60 (bss 0x803E3C00 + 0x23B360)
+  # MEM1 (24 MiB) plus the recompilation's REL region 0x81800000-0x81C00000 (runtime/include/guest_abi/rel_region.h),
+  # where tools/rel-link.mjs pins the 34 REL modules. The game is still told MEM1 is 24 MiB.
+  size: 0x01C00000          # DOL + bss end at 0x8061EF60 (bss 0x803E3C00 + 0x23B360)
   sda_base: 0x8061EEE0      # r13, __init_registers 80004294/80004298 (lis 0x8061 / ori 0xeee0) = data6 0x80616EE0 + 0x8000
   sda2_base: 0x80623560     # r2,  __init_registers 8000428c/80004290 (lis 0x8062 / ori 0x3560) = data7 0x8061B560 + 0x8000
   # r1 (initial stack) = 0x8062EF60, __init_registers 80004284/80004288 (lis 0x8062 / ori 0xef60).
@@ -34,13 +36,15 @@ inputs:
     # sys/main.dol of the DATA partition extracted with wit into data/extract/DATA at the repo root (4,090,272 bytes)
     path: data/extract/DATA/sys/main.dol
     sha256: 7ec2cc886b5501c1c909c4414060ad0e38aa8058230809bdab497252cd42848c
+  # The 34 files/dll/*.rel modules linked at pinned bases by tools/rel-link.mjs (build.ps1 -Stage map).
+  rel_layout: generated/rel/rel_layout.json
 
 translation:
   entry_points:
     - 0x80004050            # __start (DOL header entry)
   function_map:
-    # Not written yet (STATUS.md M0): tools/build.ps1 -Stage map builds it from the Ghidra project
-    # (ghidra_functions.txt), Dolphin signature matches (dsy_matches.txt) and map_config.json.
+    # Built by tools/build.ps1 -Stage map from the Ghidra project (ghidra_functions.txt), Dolphin signature
+    # matches (dsy_matches.txt), map_config.json and sdk_names.tsv (M0, 2026-12-16).
     path: projects/lis/MAP.txt
   allow_unsupported_instructions: false
 

@@ -201,7 +201,7 @@ static int32_t NAND_IOS_Open_Impl(uint32_t pathPtr, uint32_t mode) {
     int32_t fd = AllocateFd(hostPath, file, mode);
     return fd;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801938F8, NAND_IOS_Open_HLE, int32_t, (uint32_t pathPtr, uint32_t mode), (pathPtr, mode));
+PPC_NATIVE_OVERRIDE(801B2880 /*mkw:801938F8*/, NAND_IOS_Open_HLE, int32_t, (uint32_t pathPtr, uint32_t mode), (pathPtr, mode));
 
 extern "C" void NAND_IOS_OpenBody_HLE_801938FC(CpuContext* ctx) {
     const int32_t result = NAND_IOS_Open_HLE(ctx->gpr[3], ctx->gpr[4]);
@@ -233,7 +233,7 @@ static int32_t NAND_IOS_Close_Impl(uint32_t fd) {
     CloseFd(fd);
     return ISFS_OK;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 80193AD8, NAND_IOS_Close_HLE, int32_t, (uint32_t fd), (fd));
+PPC_NATIVE_OVERRIDE(801B2A70 /*mkw:80193AD8*/, NAND_IOS_Close_HLE, int32_t, (uint32_t fd), (fd));
 
 static int32_t NAND_IOS_Read_Impl(uint32_t fd, uint32_t bufferPtr, uint32_t length) {
     auto* handle = GetHandle(fd);
@@ -258,7 +258,7 @@ static int32_t NAND_IOS_Read_Impl(uint32_t fd, uint32_t bufferPtr, uint32_t leng
     
     return static_cast<int32_t>(bytesRead);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 80193C80, NAND_IOS_Read_HLE, int32_t, (uint32_t fd, uint32_t bufferPtr, uint32_t length), (fd, bufferPtr, length));
+PPC_NATIVE_OVERRIDE(801B2C20 /*mkw:80193C80*/, NAND_IOS_Read_HLE, int32_t, (uint32_t fd, uint32_t bufferPtr, uint32_t length), (fd, bufferPtr, length));
 
 static int32_t NAND_IOS_Write_Impl(uint32_t fd, uint32_t bufferPtr, uint32_t length) {
     auto* handle = GetHandle(fd);
@@ -283,7 +283,7 @@ static int32_t NAND_IOS_Write_Impl(uint32_t fd, uint32_t bufferPtr, uint32_t len
     
     return static_cast<int32_t>(bytesWritten);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 80193E88, NAND_IOS_Write_HLE, int32_t, (uint32_t fd, uint32_t bufferPtr, uint32_t length), (fd, bufferPtr, length));
+PPC_NATIVE_OVERRIDE(801B2E30 /*mkw:80193E88*/, NAND_IOS_Write_HLE, int32_t, (uint32_t fd, uint32_t bufferPtr, uint32_t length), (fd, bufferPtr, length));
 
 static int32_t NAND_IOS_Seek_Impl(uint32_t fd, int32_t offset, int32_t whence) {
     auto* handle = GetHandle(fd);
@@ -518,7 +518,7 @@ extern "C" void NAND_IOS_Ioctl_Entry_HLE(CpuContext* ctx) {
     ctx->gpr[3] = static_cast<uint32_t>(
         NAND_IOS_Ioctl_HLE(fd, cmd, inBufPtr, inLen, outBufPtr, outLen));
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 80194290, NAND_IOS_Ioctl_Entry_HLE, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(801B3160 /*mkw:80194290*/, NAND_IOS_Ioctl_Entry_HLE, (CpuContext* ctx), (ctx));
 
 // ============================================================================
 // ISFS_OpenLib - Initialize ISFS
@@ -533,15 +533,15 @@ static bool g_isfsInitialized = false;
 // sources; only the naming changed here, never a value.
 namespace {
 // The ISFS client's small-data globals.
-const uint32_t kIsfsFdGlobal = LIS_TODO(MKW_GADDR, 80385920);            // __ISFS_fd
-const uint32_t kIsfsPathGlobal = LIS_TODO(MKW_GADDR, 80385928);          // __ISFS_path ("/dev/fs")
-const uint32_t kIpcBufferLoGlobal = LIS_TODO(MKW_GADDR, 803867EC);       // IPC buffer window, low
-const uint32_t kIpcBufferHiGlobal = LIS_TODO(MKW_GADDR, 803867F0);       // IPC buffer window, high
-const uint32_t kIpcArenaLoGlobal = LIS_TODO(MKW_GADDR, 8038677C);        // __IPCArenaLo
-const uint32_t kIpcArenaHiGlobal = LIS_TODO(MKW_GADDR, 80386780);        // __IPCArenaHi
-const uint32_t kIsfsHeapHandleGlobal = LIS_TODO(MKW_GADDR, 80386784);    // ISFS heap handle
-const uint32_t kIsfsHeapBaseGlobal = LIS_TODO(MKW_GADDR, 80386774);      // ISFS heap base address
-const uint32_t kIsfsHeapInitializedGlobal = LIS_TODO(MKW_GADDR, 80386770);  // ISFS heap created flag
+const uint32_t kIsfsFdGlobal = MKW_GADDR(80619BB8 /*mkw:80385920*/);            // __ISFS_fd
+const uint32_t kIsfsPathGlobal = MKW_GADDR(80619BC0 /*mkw:80385928*/);          // __ISFS_path ("/dev/fs")
+const uint32_t kIpcBufferLoGlobal = MKW_GADDR(8061B2AC /*mkw:803867EC*/);       // IPC buffer window, low
+const uint32_t kIpcBufferHiGlobal = MKW_GADDR(8061B2B0 /*mkw:803867F0*/);       // IPC buffer window, high
+const uint32_t kIpcArenaLoGlobal = MKW_GADDR(8061B29C /*mkw:8038677C*/);        // __IPCArenaLo
+const uint32_t kIpcArenaHiGlobal = MKW_GADDR(8061B2A0 /*mkw:80386780*/);        // __IPCArenaHi
+const uint32_t kIsfsHeapHandleGlobal = MKW_GADDR(8061B2A4 /*mkw:80386784*/);    // ISFS heap handle
+const uint32_t kIsfsHeapBaseGlobal = MKW_GADDR(8061B294 /*mkw:80386774*/);      // ISFS heap base address
+const uint32_t kIsfsHeapInitializedGlobal = MKW_GADDR(8061B290 /*mkw:80386770*/);  // ISFS heap created flag
 } // namespace
 
 static void WriteGuestString(uint32_t address, const char* value) {
@@ -609,13 +609,13 @@ int32_t ISFS_OpenLib_Initialize(CpuContext* ctx) {
 
             ctx->gpr[3] = heapBase;
             ctx->gpr[4] = heapSize;
-            ctx->lr = LIS_TODO(MKW_GADDR, 80169BCC);
-            InvokeIndirectCpu(LIS_TODO(MKW_GADDR, 801949B8), ctx);
+            ctx->lr = MKW_GADDR(801AF560 /*mkw:80169BCC*/);
+            InvokeIndirectCpu(MKW_GADDR(801B38D0 /*mkw:801949B8*/), ctx);
             const uint32_t heapHandle = ctx->gpr[3];
 
             ctx->gpr[3] = heapBase + heapSize;
-            ctx->lr = LIS_TODO(MKW_GADDR, 80169BCC);
-            InvokeIndirectCpu(LIS_TODO(MKW_GADDR, 80193040), ctx);
+            ctx->lr = MKW_GADDR(801AF560 /*mkw:80169BCC*/);
+            InvokeIndirectCpu(MKW_GADDR(801B1F50 /*mkw:80193040*/), ctx);
 
             ctx->gpr[3] = savedR3;
             ctx->gpr[4] = savedR4;
@@ -634,7 +634,7 @@ extern "C" void ISFS_OpenLib_HLE_80169BCC(CpuContext* ctx) {
     ctx->gpr[3] = static_cast<uint32_t>(ISFS_OpenLib_Initialize(ctx));
 }
 
-LIS_UNBOUND(REGISTER_NATIVE_FUNCTION_AS, 0x80169BCC, ISFS_OpenLib_HLE_80169BCC, "ISFS_OpenLib_HLE_80169BCC");
+REGISTER_NATIVE_FUNCTION_AS(0x801AF560 /*mkw:80169BCC*/, ISFS_OpenLib_HLE_80169BCC, "ISFS_OpenLib_HLE_80169BCC");
 
 // ============================================================================
 // IOS_Ioctlv HLE - Vector Ioctl for complex ISFS operations
@@ -784,4 +784,4 @@ extern "C" void NAND_IOS_Ioctlv_Entry_HLE(CpuContext* ctx) {
     ctx->gpr[3] = static_cast<uint32_t>(
         NAND_IOS_Ioctlv_HLE(fd, cmd, numIn, numOut, vectorPtr));
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 801945E0, NAND_IOS_Ioctlv_Entry_HLE, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(801B34C0 /*mkw:801945E0*/, NAND_IOS_Ioctlv_Entry_HLE, (CpuContext* ctx), (ctx));

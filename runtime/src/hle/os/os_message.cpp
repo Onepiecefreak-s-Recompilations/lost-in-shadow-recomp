@@ -39,7 +39,7 @@ extern "C" void OS__InitMessageQueue_HLE_801a72fc(CpuContext* ctx)
         LogMemoryError(RT_TAG_OS, "OS__InitMessageQueue", e);
     }
 }
-LIS_UNBOUND(REGISTER_NATIVE_FUNCTION, 0x801A72FC, OS__InitMessageQueue_HLE_801a72fc);
+REGISTER_NATIVE_FUNCTION(0x801265A0 /*mkw:801A72FC*/, OS__InitMessageQueue_HLE_801a72fc);
 
 static bool MsgQueueIsFull(uint32_t queuePtr)
 {
@@ -165,7 +165,7 @@ extern "C" int32_t OS__SendMessage_HLE_801a735c(CpuContext* ctx)
         [msg](uint32_t queue) { MsgQueueEnqueue(queue, msg); },
         kMsgQueueRecvOffset, kMsgQueueSendOffset);
 }
-LIS_UNBOUND(REGISTER_NATIVE_FUNCTION, 0x801A735C, OS__SendMessage_HLE_801a735c);
+REGISTER_NATIVE_FUNCTION(0x80126600 /*mkw:801A735C*/, OS__SendMessage_HLE_801a735c);
 
 extern "C" int32_t OS__ReceiveMessage_HLE_801a7424(CpuContext* ctx)
 {
@@ -193,7 +193,7 @@ extern "C" int32_t OS__ReceiveMessage_HLE_801a7424(CpuContext* ctx)
         },
         kMsgQueueSendOffset, kMsgQueueRecvOffset);
 }
-LIS_UNBOUND(REGISTER_NATIVE_FUNCTION, 0x801A7424, OS__ReceiveMessage_HLE_801a7424);
+REGISTER_NATIVE_FUNCTION(0x801266D0 /*mkw:801A7424*/, OS__ReceiveMessage_HLE_801a7424);
 
 extern "C" int32_t OS__JamMessage_HLE_801a7500(CpuContext* ctx)
 {

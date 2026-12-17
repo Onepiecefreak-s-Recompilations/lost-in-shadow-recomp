@@ -1,4 +1,5 @@
 #include "hle_stubs.h"
+#include "guest_function_imports.h"
 #include "isa/big_endian.h"
 #include "hle/dvd_contract.h"
 #include "hle/runtime_parse_helpers.h"
@@ -25,6 +26,7 @@ extern "C" void GxNotifyGuestRamDmaWrite(uint32_t addr, uint32_t size);
 #include <filesystem>
 #include <iostream>
 #include <fstream>
+#include <deque>
 #include <mutex>
 #include <sstream>
 #include <utility>
@@ -202,6 +204,71 @@ static void InvokeDvdCallback(uint32_t callbackPtr, int32_t result, uint32_t fil
     cpu.gpr[3] = static_cast<uint32_t>(result);
     cpu.gpr[4] = fileInfoPtr;
     InvokeIndirectCpu(callbackPtr, &cpu);
+}
+
+// Asynchronous reads complete later, as the drive's interrupt does on hardware: the HLE copies the data at once but
+// leaves the command block BUSY and queues the completion. Lost in Shadow's async pack loader (HuData::DirReadAsync
+// 8000A340) stores the read buffer in its dir slot only after DVDReadAsyncPrio returns (stw at 8000A7B8), and its
+// callback (8000A0B0) issues each next 0x20000-byte chunk at slot->buf + offset; a callback run inside the read call
+// sent every later chunk to a stale buffer pointer (data/player.bin decoded with Z_BUF_ERROR, P17).
+// Completions are delivered by DVD_HLE_DrainCompletions: from DVDGetDriveStatus (the loaders' poll) and once per VI
+// retrace. A read issued from inside a callback is delivered on a later drain, as a chained read on hardware.
+struct PendingDvdCompletion {
+    uint32_t block;
+    int32_t result;
+    uint32_t callback;
+};
+static std::deque<PendingDvdCompletion> g_pendingDvd;
+static std::mutex g_pendingDvdMutex;
+
+static void QueueDvdCompletion(uint32_t block, int32_t result, uint32_t callback) {
+    try {
+        Memory::Write32(block + DVD_CB_OFFSET_STATE, result >= 0 ? DVD_STATE_BUSY : static_cast<uint32_t>(DVD_STATE_FATAL_ERROR));
+        if (result >= 0) Memory::Write32(block + DVD_CB_OFFSET_TRANSFERRED, 0);
+    } catch (const Memory::AccessViolation&) {
+    }
+    std::lock_guard<std::mutex> lock(g_pendingDvdMutex);
+    g_pendingDvd.push_back({block, result, callback});
+}
+
+static bool TakePendingDvd(uint32_t block, PendingDvdCompletion& out) {
+    std::lock_guard<std::mutex> lock(g_pendingDvdMutex);
+    for (auto it = g_pendingDvd.begin(); it != g_pendingDvd.end(); ++it) {
+        if (it->block == block) { out = *it; g_pendingDvd.erase(it); return true; }
+    }
+    return false;
+}
+
+extern "C" void DVD_HLE_DrainCompletions() {
+    // Deliver the completions queued when the drain starts, one at a time from the live queue: a callback that
+    // cancels another still-queued read (DVDCancel wrapper) finds it there, and reads issued from a callback wait
+    // for the next drain. A drain reached from inside a callback returns at once, so delivery stays in order.
+    static bool s_draining = false;
+    if (s_draining) return;
+    s_draining = true;
+    size_t remaining = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_pendingDvdMutex);
+        remaining = g_pendingDvd.size();
+    }
+    while (remaining-- > 0) {
+        PendingDvdCompletion c{};
+        {
+            std::lock_guard<std::mutex> lock(g_pendingDvdMutex);
+            if (g_pendingDvd.empty()) break;
+            c = g_pendingDvd.front();
+            g_pendingDvd.pop_front();
+        }
+        if (c.result >= 0) {
+            try {
+                Memory::Write32(c.block + DVD_CB_OFFSET_STATE, DVD_STATE_END);
+                Memory::Write32(c.block + DVD_CB_OFFSET_TRANSFERRED, static_cast<uint32_t>(c.result));
+            } catch (const Memory::AccessViolation&) {
+            }
+        }
+        InvokeDvdCallback(c.callback, c.result, c.block);
+    }
+    s_draining = false;
 }
 
 // Same shape as InvokeDvdCallback minus the command block: the DVDLow callbacks
@@ -769,7 +836,7 @@ extern "C" const char* DVDResolveHostPathForTest(const char* dvdPath)
 
 static void InitDvdWaitingQueues()
 {
-    const uint32_t kQueueBase = LIS_TODO(MKW_GADDR, 80343230);
+    const uint32_t kQueueBase = MKW_GADDR(8056E830 /*mkw:80343230*/);
     for (uint32_t i = 0; i < 4; ++i) {
         const uint32_t queue = kQueueBase + (i * 8);
         Memory::Write32(queue + 0, queue);
@@ -783,12 +850,12 @@ static void CompleteDvdCancelState()
 
     // These are the SDK DVD globals used by DVDCancelAll/__DVDPrepareReset.
     // The actual drive work is HLE'd, so complete pending cancel/reset waits.
-    Memory::Write32(LIS_TODO(MKW_GADDR, 80386664), 0); // Canceling
-    Memory::Write32(LIS_TODO(MKW_GADDR, 80386668), 0); // ResumeFromHere
-    Memory::Write32(LIS_TODO(MKW_GADDR, 80386670), 0); // PausingFlag
+    Memory::Write32(MKW_GADDR(8061ABB0 /*mkw:80386664*/), 0); // Canceling
+    Memory::Write32(MKW_GADDR(8061ABB4 /*mkw:80386668*/), 0); // ResumeFromHere
+    Memory::Write32(MKW_GADDR(8061ABA8 /*mkw:80386670*/), 0); // PausingFlag
     // DVDCancelAll (and its CancelAllSyncComplete flag, MKWii 0x8038667C) is not written here; check whether SDWP18 links it.
-    Memory::Write32(LIS_TODO(MKW_GADDR, 803866A8), 1); // PrepareReset complete
-    Memory::Write32(LIS_TODO(MKW_GADDR, 803866F0), 0); // executing command block
+    Memory::Write32(MKW_GADDR(8061ABE4 /*mkw:803866A8*/), 1); // PrepareReset complete
+    Memory::Write32(MKW_GADDR(8061AC30 /*mkw:803866F0*/), 0); // executing command block
 }
 
 // 0x8015EA1C -> DVDInit
@@ -805,14 +872,14 @@ extern "C" void DVDInit_8015EA1C()
 
     // 1. Initialize Global Flags (Emulate OS state)
     // These addresses are standard OS globals for DVD context
-    Memory::Write8(LIS_TODO(MKW_GADDR, 80386724), 1);   // Contexts initialized
-    Memory::Write8(LIS_TODO(MKW_GADDR, 80386725), 1);   // LowInit called
-    Memory::Write32(LIS_TODO(MKW_GADDR, 80386720), 0);  // Current context index
-    Memory::Write8(LIS_TODO(MKW_GADDR, 803866A0), 1);   // DVDInit called flag
+    Memory::Write8(MKW_GADDR(8061AC64 /*mkw:80386724*/), 1);   // Contexts initialized
+    Memory::Write8(MKW_GADDR(8061AC65 /*mkw:80386725*/), 1);   // LowInit called
+    Memory::Write32(MKW_GADDR(8061AC60 /*mkw:80386720*/), 0);  // Current context index
+    Memory::Write32(MKW_GADDR(8061ABDC /*mkw:803866A0*/), 1);  // DVDInitialized, a word in SDWP18 (lwz 801301C4 / stw 801301DC)
     CompleteDvdCancelState();
 
     // 2. Initialize DVD Context structures (prevent crashes in callbacks)
-    const uint32_t kContextBase = LIS_TODO(MKW_GADDR, 803434E0);
+    const uint32_t kContextBase = MKW_GADDR(8056EAE0 /*mkw:803434E0*/);
     constexpr uint32_t kMagicValue = 0xFEEBDAED;
     for (int i = 0; i < 4; i++) {
         uint32_t ctx = kContextBase + i * 0x20;
@@ -850,7 +917,7 @@ extern "C" void DVDInit_8015EA1C()
     BuildAndPublishRuntimeFst();
 
     // Initialize the translated DVD filesystem so it can use the published FST.
-    const uint32_t kDvdFsInitAddress = LIS_TODO(MKW_GADDR, 8015DF1C);
+    const uint32_t kDvdFsInitAddress = MKW_GADDR(8012F890 /*mkw:8015DF1C*/);
     if (TranslatedFunctionRegistry::FindByAddressPtr(kDvdFsInitAddress)) {
         InvokeIndirectCpu(kDvdFsInitAddress, &GetPersistentCpuContext());
     }
@@ -858,7 +925,7 @@ extern "C" void DVDInit_8015EA1C()
     g_dvdInitialized = true;
     initializing = false;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE_VOID, 8015EA1C, DVDInit_8015EA1C, (), ());
+PPC_NATIVE_OVERRIDE_VOID(801301B0 /*mkw:8015EA1C*/, DVDInit_8015EA1C, (), ());
 
 // FST-only DVD functions run translated so mods can override them safely.
 
@@ -931,7 +998,7 @@ extern "C" int32_t DVDReadPrio_8015E834(uint32_t fileInfoPtr, uint32_t bufferPtr
 
     return static_cast<int32_t>(uLength);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8015E834, DVDReadPrio_8015E834, int32_t, (uint32_t f, uint32_t b, int32_t l, int32_t o, int32_t p), (f, b, l, o, p));
+PPC_NATIVE_OVERRIDE(8012FFA0 /*mkw:8015E834*/, DVDReadPrio_8015E834, int32_t, (uint32_t f, uint32_t b, int32_t l, int32_t o, int32_t p), (f, b, l, o, p));
 
 // 0x8015E74C -> DVDReadAsyncPrio (internal)
 // HLE: perform synchronous read and invoke callback immediately.
@@ -944,11 +1011,11 @@ extern "C" int32_t DVD__ReadAsyncPrio_HLE_8015e74c(uint32_t fileInfoPtr,
 {
     const int32_t bytesRead = DVDReadPrio_8015E834(fileInfoPtr, bufferPtr, length, offset, prio);
 
-    InvokeDvdCallback(callbackPtr, bytesRead, fileInfoPtr);
+    QueueDvdCompletion(fileInfoPtr, bytesRead, callbackPtr);
     CompleteDvdCancelState();
     return bytesRead >= 0 ? 1 : 0;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 8015E74C, DVD__ReadAsyncPrio_HLE_8015e74c, int32_t,
+PPC_NATIVE_OVERRIDE(8012FEB0 /*mkw:8015E74C*/, DVD__ReadAsyncPrio_HLE_8015e74c, int32_t,
          (uint32_t f, uint32_t b, int32_t l, int32_t o, uint32_t cb, int32_t p),
          (f, b, l, o, cb, p));
 
@@ -1009,11 +1076,11 @@ extern "C" int32_t DVD__ReadAbsAsyncPrio_HLE_801628cc(uint32_t cmdBlockPtr,
         }
     }
 
-    InvokeDvdCallback(callbackPtr, bytesRead, cmdBlockPtr);
+    QueueDvdCompletion(cmdBlockPtr, bytesRead, callbackPtr);
     CompleteDvdCancelState();
     return bytesRead >= 0 ? 1 : 0;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801628CC, DVD__ReadAbsAsyncPrio_HLE_801628cc, int32_t,
+PPC_NATIVE_OVERRIDE(80134140 /*mkw:801628CC*/, DVD__ReadAbsAsyncPrio_HLE_801628cc, int32_t,
          (uint32_t cb, uint32_t b, int32_t l, int32_t o, uint32_t cbfn, int32_t p),
          (cb, b, l, o, cbfn, p));
 
@@ -1028,7 +1095,7 @@ extern "C" int32_t DVDLowInit_80164848() {
     DVDInit_8015EA1C(); 
     return 1;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 80164848, DVDLowInit_80164848, int32_t, (), ());
+PPC_NATIVE_OVERRIDE(80136010 /*mkw:80164848*/, DVDLowInit_80164848, int32_t, (), ());
 
 // DVDLowInquiry(DVDDriveInfo* info, DVDLowCallback cb); reports a retail drive.
 extern "C" int32_t DVDLowInquiry_80165A30(uint32_t driveInfoPtr, uint32_t callback)
@@ -1042,7 +1109,7 @@ extern "C" int32_t DVDLowInquiry_80165A30(uint32_t driveInfoPtr, uint32_t callba
     CompleteDvdCancelState();
     return 1;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 80165A30, DVDLowInquiry_80165A30, int32_t, (uint32_t b, uint32_t c), (b, c));
+PPC_NATIVE_OVERRIDE(80137250 /*mkw:80165A30*/, DVDLowInquiry_80165A30, int32_t, (uint32_t b, uint32_t c), (b, c));
 
 // 0x80164AAC -> DVDLowReadDiskID
 extern "C" int32_t DVDLowReadDiskID_80164AAC(uint32_t diskIdPtr, uint32_t callback) {
@@ -1059,7 +1126,7 @@ extern "C" int32_t DVDLowReadDiskID_80164AAC(uint32_t diskIdPtr, uint32_t callba
     CompleteDvdCancelState();
     return 1; // Success
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 80164AAC, DVDLowReadDiskID_80164AAC, int32_t, (uint32_t p, uint32_t c), (p, c));
+PPC_NATIVE_OVERRIDE(80136280 /*mkw:80164AAC*/, DVDLowReadDiskID_80164AAC, int32_t, (uint32_t p, uint32_t c), (p, c));
 
 // Host files need no head positioning.
 extern "C" int32_t DVDLowSeek_801664E0(uint32_t offset, uint32_t callback) {
@@ -1068,7 +1135,7 @@ extern "C" int32_t DVDLowSeek_801664E0(uint32_t offset, uint32_t callback) {
     CompleteDvdCancelState();
     return 1;
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801664E0, DVDLowSeek_801664E0, int32_t, (uint32_t o, uint32_t c), (o, c));
+PPC_NATIVE_OVERRIDE(80137D40 /*mkw:801664E0*/, DVDLowSeek_801664E0, int32_t, (uint32_t o, uint32_t c), (o, c));
 
 // 0x80166330 -> DVDLowRead (And 0x80165708 UnencryptedRead)
 // The game calls this to read the Disk Header (offset 0) or raw data.
@@ -1129,21 +1196,61 @@ extern "C" int32_t DVDLowRead_80166330(uint32_t buffer, uint32_t length, uint32_
     CopyToGuestAsDma(buffer, tempBuf.data(), tempBuf.size());
     return finish(true);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 80166330, DVDLowRead_80166330, int32_t, (uint32_t b, uint32_t l, uint32_t o, uint32_t c), (b, l, o, c));
+PPC_NATIVE_OVERRIDE(80137B90 /*mkw:80166330*/, DVDLowRead_80166330, int32_t, (uint32_t b, uint32_t l, uint32_t o, uint32_t c), (b, l, o, c));
 
 // UnencryptedRead has the same completion and failure contract as DVDLowRead.
 extern "C" int32_t DVDLowUnencryptedRead_80165708(uint32_t b, uint32_t l, uint32_t o, uint32_t c) {
     return DVDLowRead_80166330(b, l, o, c);
 }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 80165708, DVDLowUnencryptedRead_80165708, int32_t, (uint32_t b, uint32_t l, uint32_t o, uint32_t c), (b, l, o, c));
+PPC_NATIVE_OVERRIDE(80136F10 /*mkw:80165708*/, DVDLowUnencryptedRead_80165708, int32_t, (uint32_t b, uint32_t l, uint32_t o, uint32_t c), (b, l, o, c));
 
 // ============================================================================
 // Other Necessary Stubs
 // ============================================================================
 
 extern "C" int32_t DVDCheckDevice_801643FC() { return 1; } // Ready
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 801643FC, DVDCheckDevice_801643FC, int32_t, (), ());
+PPC_NATIVE_OVERRIDE(80135BC0 /*mkw:801643FC*/, DVDCheckDevice_801643FC, int32_t, (), ());
 
 extern "C" int32_t DVDLowClearCoverInterrupt_80166964(uint32_t cb) { return 1; }
-LIS_UNBOUND(PPC_NATIVE_OVERRIDE, 80166964, DVDLowClearCoverInterrupt_80166964, int32_t, (uint32_t cb), (cb));
+PPC_NATIVE_OVERRIDE(80138370 /*mkw:80166964*/, DVDLowClearCoverInterrupt_80166964, int32_t, (uint32_t cb), (cb));
 
+
+// DVDGetDriveStatus (SDWP18 801343E0, translated): the loaders' poll (HuDvd::ErrorWatch 80009940, called in the wait
+// loops of HuDvd::DataReadWait 80009564..80009570) - deliver queued read completions first.
+extern "C" void DVDGetDriveStatus_DrainWrapper(CpuContext* ctx) {
+    DVD_HLE_DrainCompletions();
+    GuestFunctions::NextTranslation(0x801343E0u)(ctx);
+}
+
+// DVDCancel (80134850) / DVDCancelAsync (801344E0) on a read whose completion is still queued: cancel it, as the
+// drive would, and deliver the read callback with -3 (DVD_RESULT_CANCELED) - the branch the game's pack callback
+// takes at 8000A1B4 to clear its slot (HuData::DirFree 8000B990 spins on that). Other blocks go to the translated SDK.
+extern "C" void DVDCancel_PendingWrapper(CpuContext* ctx) {
+    PendingDvdCompletion c{};
+    if (TakePendingDvd(ctx->gpr[3], c)) {
+        try { Memory::Write32(c.block + DVD_CB_OFFSET_STATE, 10u); } catch (const Memory::AccessViolation&) {}   // DVD_STATE_CANCELED
+        InvokeDvdCallback(c.callback, -3, c.block);
+        ctx->gpr[3] = 0;
+        return;
+    }
+    GuestFunctions::NextTranslation(0x80134850u)(ctx);
+}
+
+extern "C" void DVDCancelAsync_PendingWrapper(CpuContext* ctx) {
+    PendingDvdCompletion c{};
+    if (TakePendingDvd(ctx->gpr[3], c)) {
+        try { Memory::Write32(c.block + DVD_CB_OFFSET_STATE, 10u); } catch (const Memory::AccessViolation&) {}
+        InvokeDvdCallback(c.callback, -3, c.block);
+        if (const uint32_t cancelCb = ctx->gpr[4]) { InvokeDvdCallback(cancelCb, 0, c.block); }
+        ctx->gpr[3] = 1;
+        return;
+    }
+    GuestFunctions::NextTranslation(0x801344E0u)(ctx);
+}
+
+// DVDGetCommandBlockStatus (SDWP18 80134310, translated): HuData readers that pass no callback poll it
+// (loops at 8000C190..8000C1AC, 8000C3A8, 8000BED0..8000BEEC) - deliver queued completions first.
+extern "C" void DVDGetCommandBlockStatus_DrainWrapper(CpuContext* ctx) {
+    DVD_HLE_DrainCompletions();
+    GuestFunctions::NextTranslation(0x80134310u)(ctx);
+}

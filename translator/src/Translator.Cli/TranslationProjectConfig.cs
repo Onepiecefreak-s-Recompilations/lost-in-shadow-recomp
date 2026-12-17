@@ -65,6 +65,8 @@ internal sealed class TranslationProjectConfig
 
         var dolDto = dto.Inputs?.Dol ?? throw new InvalidDataException("Translation project requires inputs.dol.");
         var dol = ResolveInput(workspaceRoot, dolDto, "inputs.dol");
+        // REL modules linked ahead of time by tools/rel-link.mjs (optional): their sections join the DOL's.
+        var relLayout = string.IsNullOrWhiteSpace(dto.Inputs?.RelLayout) ? null : ResolvePath(workspaceRoot, dto.Inputs!.RelLayout!);
 
         var entryPoints = (dto.Translation?.EntryPoints ?? [])
             .Select((value, index) => ParseUInt32(value, null, $"translation.entry_points[{index}]"))
@@ -100,7 +102,7 @@ internal sealed class TranslationProjectConfig
             workspaceRoot,
             identity,
             memory,
-            new ProjectInputs(dol),
+            new ProjectInputs(dol, relLayout),
             translation,
             runtime,
             output);
@@ -300,11 +302,16 @@ internal sealed class TranslationProjectConfig
     private sealed class InputsDto
     {
         public BinaryInputDto? Dol { get; init; }
+        public string? RelLayout { get; init; }
 
         public static InputsDto From(YamlSection section)
         {
-            section.RejectUnknown("dol");
-            return new InputsDto { Dol = section.Mapping("dol") is { } dol ? BinaryInputDto.From(dol) : null };
+            section.RejectUnknown("dol", "rel_layout");
+            return new InputsDto
+            {
+                Dol = section.Mapping("dol") is { } dol ? BinaryInputDto.From(dol) : null,
+                RelLayout = section.Scalar("rel_layout"),
+            };
         }
     }
 
@@ -476,7 +483,7 @@ internal sealed record ProjectIdentity(
     string? GameId);
 internal sealed record ProjectMemory(uint Base, int Size, uint? SdaBase = null, uint? Sda2Base = null);
 internal sealed record ProjectBinaryInput(string Path, string? Sha256);
-internal sealed record ProjectInputs(ProjectBinaryInput Dol);
+internal sealed record ProjectInputs(ProjectBinaryInput Dol, string? RelLayout = null);
 internal sealed record ProjectTranslation(
     IReadOnlyList<uint> EntryPoints,
     string? FunctionMapPath,

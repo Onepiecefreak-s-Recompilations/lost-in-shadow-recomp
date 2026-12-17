@@ -667,7 +667,7 @@ GXTexObj* TryGetHostTexObj(uint32_t addr) {
     return nullptr;
 }
 
-void MarkTexObjsDirtyForRange(uint32_t addr, uint32_t size) {
+void MarkTexObjsDirtyForRange(uint32_t addr, uint32_t size, int keepCopiesOfFrame) {
     if (size == 0) {
         return;
     }
@@ -676,7 +676,7 @@ void MarkTexObjsDirtyForRange(uint32_t addr, uint32_t size) {
     // commonly fill and flush a newly recycled heap block before constructing
     // its texture object; the flush is the only authoritative indication that
     // an older GPU-only EFB copy at that address is no longer the source.
-    InvalidateEfbCopyDestinationsForRange(addr, size);
+    InvalidateEfbCopyDestinationsForRange(addr, size, keepCopiesOfFrame);
 
     const uint64_t dirtyStart = CanonicalizeGxMainRamAddress(addr);
     const uint64_t dirtyEnd = dirtyStart + size;
@@ -727,6 +727,24 @@ extern "C" void GxNotifyGuestRamDmaWrite(uint32_t addr, uint32_t size) {
     // Ordered with recorded GX work: retiring EFB copy textures emits aurora commands.
     GxWorker::Run([addr, size] {
         MarkTexObjsDirtyForRange(addr, size);
+        MarkTlutObjsDirtyForRange(addr, size);
+    });
+    GxNotifyDisplayListMemoryWrite(addr, size);
+}
+
+// Ported from the One Piece Unlimited Adventure recompilation (shared vault: synthesis/shared-hle-runtime).
+// Games flush EFB copy destinations right after GXCopyTex (DCFlushRange / DCStoreRange). No CPU bytes changed, so
+// retiring the GPU-only copy there makes the next GXLoadTexObj decode stale RAM (coloured noise). Cache
+// maintenance keeps copies made in the current frame; real writes (DVD DMA, DCZeroRange) and a flush in a later
+// frame (heap reuse) still retire them. The frame is read here, on the CPU thread that also records each copy's
+// frame in GXCopyTex: the worker can run this lambda after GXCopyDisp has already bumped g_gxFrameCount.
+extern "C" void GxNotifyGuestRamCacheMaintenance(uint32_t addr, uint32_t size) {
+    if (size == 0) {
+        return;
+    }
+    const int frame = g_gxFrameCount;
+    GxWorker::Run([addr, size, frame] {
+        MarkTexObjsDirtyForRange(addr, size, frame);
         MarkTlutObjsDirtyForRange(addr, size);
     });
     GxNotifyDisplayListMemoryWrite(addr, size);

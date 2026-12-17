@@ -55,9 +55,13 @@ public:
     static void Initialize();
 
     // Guest code of the current guest thread now runs on another host fiber (for HLE that gives an engine's
-    // coroutines their own fibers; no user yet). Thread switches back to this guest thread, and SwitchToScheduler
+    // coroutines their own fibers; hle/lis/huprc.cpp uses it through SwitchToEngineCoroutine). Thread switches back to this guest thread, and SwitchToScheduler
     // for the main thread, must land on that fiber. Returns the previous fiber (nullptr when the thread is not registered).
     static void* ExchangeCurrentThreadHostFiber(void* fiber);
+    // Switch the current guest thread to another of its engine-coroutine host contexts (e.g. a Hudson HuPrc
+    // process, hle/lis/huprc.cpp): records it as the thread's host fiber, then switches while keeping the host
+    // thread's ambient CPU context and FP control state. Returns when something switches back to the caller.
+    static void SwitchToEngineCoroutine(void* fiber);
     
     // Shutdown the fiber system
     static void Shutdown();
