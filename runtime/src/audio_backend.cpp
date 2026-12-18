@@ -9,6 +9,28 @@
 
 #include <SDL3/SDL_init.h>
 
+#include <cstdio>
+
+namespace {
+// LIS_AUDIO_DUMP=<path>: append every block handed to SDL (interleaved stereo S16LE, before the queue cap) to a raw
+// PCM file, for comparing what the game produces with a Dolphin DSP dump. The sample rate is logged once.
+// Ported from the OPUA recomp (OPUA_AUDIO_DUMP).
+void DumpPcm(const int16_t* samples, size_t sampleCount, int rate) {
+    static FILE* f = [] {
+        const char* path = std::getenv("LIS_AUDIO_DUMP");
+        return path && *path ? std::fopen(path, "wb") : nullptr;
+    }();
+    if (!f || !samples || sampleCount == 0) return;
+    static bool logged = false;
+    if (!logged) {
+        logged = true;
+        RT_LOG(RT_TAG_AUDIO) << "audio dump: raw stereo S16LE at " << rate << " Hz" << std::endl;
+    }
+    std::fwrite(samples, sizeof(int16_t), sampleCount, f);
+    std::fflush(f);
+}
+} // namespace
+
 AudioBackend& AudioBackend::Instance() {
     static AudioBackend instance;
     return instance;
@@ -184,6 +206,7 @@ bool AudioBackend::PushWiiAiSamplesBE16(const uint8_t* data, size_t bytes) {
         m_convertBuffer[frame * 2 + 1] = static_cast<int16_t>(right);
     }
 
+    DumpPcm(m_convertBuffer.data(), frameCount * 2, m_spec.freq);
     const int lenBytes = static_cast<int>(frameCount * 2 * sizeof(int16_t));
     if (!QueueHasCapacityLocked(lenBytes)) {
         return true;
@@ -206,6 +229,7 @@ bool AudioBackend::PushSamplesLE16(const int16_t* samples, size_t sampleCount) {
         return false;
     }
 
+    DumpPcm(samples, sampleCount, m_spec.freq);
     const int lenBytes = static_cast<int>(sampleCount * sizeof(int16_t));
     if (!QueueHasCapacityLocked(lenBytes)) {
         return true;

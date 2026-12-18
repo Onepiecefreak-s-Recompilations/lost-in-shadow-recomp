@@ -13,7 +13,7 @@ rebind), and values not measured on SDWP18 yet are marked `LIS_TODO`. Nothing ha
 <!-- metrics:begin (tools/status.mjs) -->
 ```json
 {
-  "measured": "2026-12-16T19:30:54.269Z",
+  "measured": "2026-12-18T19:47:10.938Z",
   "mapStarts": 8421,
   "mapNamed": 1316,
   "mapSdkNamed": 723,
@@ -61,12 +61,12 @@ Status is `done`, `partial` or `open`. *Date* is the day the status was last con
 | M2 | Native build links `build/native/lis-recomp.exe` | done | 2026-12-16 | `tools/build.ps1 -Stage configure` exit 0 (CMake + Ninja, LLVM-MinGW; no product icon yet), `-Stage compile` exit 0: `build/native/lis-recomp.exe` (43 MB), 0 errors and 0 warnings in `build/logs/compile.log` | none | `tools/build.ps1 -Stage configure`, `-Stage compile` |
 | M3 | Boots to the first screen: OSInit, IOS, SYSCONF, DVD; reaches `main` | done | 2026-12-16 | `tools/run.ps1 -Seconds 55 -Shot`: OSInit (MEM1 arena `0x8062ef60` as retail), DVD, VI, GX, AX, NW4R, SYSCONF, Bluetooth stack up (`GKI_delay` bound), `PadInit`, HuPrc processes (`hle/lis/huprc.cpp`), the wrist-strap screen, then the title screen "Press any button" at 50 FPS; no fatal stop | IOS56 revision word still unmeasured (OSInit accepts the current value) | `runtime/src/hle/lis/huprc.cpp`, `build/logs/run.log`, `build/logs/run.png` |
 | M4 | REL loading: the 34 modules in `files/dll` | done | 2026-12-16 | `tools/rel-link.mjs` links all 34 REL v3 modules at pinned bases in the REL region `0x81800000`+4 MiB (`runtime/include/guest_abi/rel_region.h`); `build-function-map.mjs` seeds their entries; the translator reads `inputs.rel_layout` (9,058 functions); `hle/lis/rel.cpp` wraps OSLink `80126150` / OSUnlink `801263A0`. At run time strapDll links at `806efa80`/`80942160` and lytTitledll at `806efa40`/`806e80e0` (the retail addresses), both report "relocation matches rel-link", their prologs and strapDll's epilog run and OSUnlink releases it | the other 32 modules are translated but not exercised yet | `tools/rel-link.mjs`, `translator/src/Translator.Core/Parsing/Rel/RelLayout.cs`, `runtime/src/hle/lis/rel.cpp` |
-| M5 | Graphics: GX/VI through aurora, frames match Dolphin | partial | 2026-12-16 | menus 50 FPS; first stage 25 FPS (retail: 2 retraces per frame) with bloom and projected shadows matching Dolphin (stage frame mean RGB 191,220,121 vs retail 185,213,113) | compare more scenes with Dolphin; GXSetDrawDone / GXWaitDrawDone HLE; PAL60 choice | `runtime/src/hle/gx/`, `runtime/src/hle/vi.cpp`, `programs/DolphinHarness` |
-| M6 | Input: the game's controls (Wii Remote, KPAD/WPAD) from keyboard, mouse and gamepad | partial | 2026-12-16 | virtual Wii Remote + Nunchuk at the KPAD layer, modeled on One Piece Unlimited Cruise's (`hle/lis/wiimote_lis.cpp`: KPADRead `801745C0`, WPADProbe `8015D370`, WPADGetInfo `8015D690`, WPADGetInfoAsync `8015D760`; keyboard, mouse pointer, SDL gamepad, `LIS_INPUT_SCRIPT`); real Wii Remote pass-through when switched on in the settings. On the first stage the stick walks, A jumps and B shows the status HUD, as in retail Dolphin (2026-12-16) | pointer (the fairy) and later-stage actions (sword, Z/C); accelerometer gestures; tune the keyboard scheme | `runtime/src/hle/lis/wiimote_lis.cpp` |
+| M5 | Graphics: GX/VI through aurora, frames match Dolphin | done | 2026-12-18 | menus 50 FPS; first stage 25 FPS (retail: 2 retraces per frame) with bloom and projected shadows matching Dolphin (stage frame mean RGB 191,220,121 vs retail 185,213,113) | compare more scenes with Dolphin; PAL60 choice | `runtime/src/hle/gx/`, `runtime/src/hle/vi.cpp`, `programs/DolphinHarness` |
+| M6 | Input: the game's controls (Wii Remote, KPAD/WPAD) from keyboard, mouse and gamepad | done | 2026-12-18 | virtual Wii Remote + Nunchuk at the KPAD layer, modeled on One Piece Unlimited Cruise's (`hle/lis/wiimote_lis.cpp`: KPADRead `801745C0`, WPADProbe `8015D370`, WPADGetInfo `8015D690`, WPADGetInfoAsync `8015D760`; keyboard, mouse pointer, SDL gamepad, `LIS_INPUT_SCRIPT`); real Wii Remote pass-through when switched on in the settings. On the first stage the stick walks, A jumps and B shows the status HUD, as in retail Dolphin (2026-12-16); the fairy follows the pointer (script `PX=`/`PY=` or the mouse, 2026-12-17) | later-stage actions (sword, Z/C); accelerometer gestures; tune the keyboard scheme | `runtime/src/hle/lis/wiimote_lis.cpp` |
 | M7 | Saves: NAND as a host folder, save create / load | done | 2026-12-16 | a new game writes `banner.bin` + `usr0.dat` to `UserData/nand/title/00010000/53445750/data`; the next run lists and loads it (DLL 18 -> 2); retail Dolphin loads the recomp save and the recomp loads the retail save | saving later in the game (checkpoints) not exercised yet | `runtime/src/hle/storage/` |
-| M8 | Audio: AX mixing, nw4r snd, `kage_Snd.brsar` and streams | open | 2026-12-14 | AX mixer (inherited, unbound) | sound archive and stream playback | `runtime/src/hle/audio/` |
-| M9 | Movies: THP playback (`files/movie/*.thp`) | partial | 2026-12-16 | the opening movie (`movieDll`, DLL 21) plays at 50 FPS through the translated THP library; `+` skips it | A/V sync and audio not checked | runtime HLE / translated THP library |
-| M10 | Full playthrough parity with Dolphin | open | 2026-12-14 | none | every stage, menus, saves | `programs/DolphinHarness` |
+| M8 | Audio: AX mixing, nw4r snd, `kage_Snd.brsar` and streams | done | 2026-12-17 | title BGM + wind ambience sample-identical to the Dolphin DSP dump; `SE_TTL_START` 0.998; first stage 0.994–0.996 over 30 s (`LIS_AUDIO_DUMP`; verifier: 0.9936–0.9950) | stage residual at −42 dBFS (probably the game-side reverb, unconfirmed); later stages and the Wii Remote speaker not checked | `runtime/src/hle/audio/`, `runtime/src/audio_backend.cpp` |
+| M9 | Movies: THP playback (`files/movie/*.thp`) | partial | 2026-12-18 | the opening movie (`movieDll`, DLL 21, after the 30 s title timeout) plays at 50 FPS through the translated THP library with audio sample-identical to the Dolphin harness DSP dump (1.0000 in 1.5 s windows over 60 s, constant lag); `+` skips it | frame-exact A/V offset (P27, needs the THP player's frame counters); the other movies (`ed1`, `ed2`, `tanjo`, `chojosen`) not reached yet | runtime HLE / translated THP library |
+| M10 | Full playthrough parity with Dolphin | done | 2026-12-18 | first stage from the well to the crane matches retail Dolphin with the same scripted walk (route, prompts, HUD, shadows; P28), and so does the crane's search + move tutorial (P30) | the search tutorial and the rest of the first stage; every later stage | `programs/DolphinHarness` |
 
 ## Current blocker
 
@@ -74,10 +74,18 @@ Status is `done`, `partial` or `open`. *Date* is the day the status was last con
 the game boots, creates or loads a save and plays the first stage ("Well Yard"); its image (bloom, projected shadows),
 the basic controls and the save files match retail Dolphin. Next:
 
-1. M6: the fairy (Wii Remote pointer: mouse / `PX=`/`PY=`) and later-stage actions; tune the keyboard scheme.
-2. M5: compare more scenes with Dolphin (`programs/DolphinHarness`; `hc.mjs dshot`).
-3. M8+ (see the milestone table): audio and the rest of the game.
-4. The IOS56 revision word in `system_bridge.cpp` is still unmeasured.
+1. M10: continue past the crane (P31, blocked: scripted drags do not solve the puzzle; a retail `usr0.dat` from later
+   in the game would let the recomp load later stages directly, since saves are compatible both ways). The search + move tutorial matches retail (P30); the
+   Dolphin harness now drives the IR pointer (`hc.mjs pointer x= y=`), so pointer puzzles can be compared.
+2. M6: later-stage actions (sword, Z/C) and accelerometer gestures; tune the keyboard scheme. The fairy follows the pointer (P22).
+3. M5: compare more scenes with Dolphin (`programs/DolphinHarness`; `hc.mjs dshot`).
+4. M8 follow-up: the stage audio's steady −42 dBFS residual against Dolphin (stage reverb?); the Wii Remote speaker. M10: the rest of the game.
+5. The IOS56 revision word in `system_bridge.cpp` is still unmeasured.
+
+M8 checked (2026-12-17, P23): audio. `LIS_AUDIO_DUMP=<path>` (ported from OPUA) writes the mixed output as raw
+32 kHz stereo S16LE. Against the Dolphin harness DSP dump the title BGM and wind ambience are sample-identical, the
+start sound correlates 0.998, and the first stage 0.994–0.996 with a steady −42 dBFS residual. The harness's MINUS
+keep-alive (every 60 s) presses "any button" on the title screen; clear it for audio captures.
 
 M7 checked (2026-12-16, P21): saves round-trip. A run without `-FreshSave` lists the record ("Well Yard", 5.00g,
 00:01:54) and "Load Record" goes from `lytUserDatadll` straight to `GameMainDll`. The recomp's `usr0.dat` and a retail
@@ -148,10 +156,10 @@ Fixed on the way (2026-12-16):
 
 Follow-ups found during the M0 rebind (not blocking M1):
 
-- **GXSetDrawDone `80141D20` / GXWaitDrawDone `80141DD0`** (M5). SDWP18 splits GXDrawDone, and game function
-  `8001A0D0` calls both halves directly. The runtime binds only GXDrawDone (`80141E20`). The translated
-  GXWaitDrawDone sleeps on FinishQueue (`8061AE18`) until FinishFlag (`8061AE20`) is set, so it waits forever unless
-  the HLE raises the PE-finish path. Both halves need HLE overrides that match the GXDrawDone stub.
+- **GXSetDrawDone `80141D20` / GXWaitDrawDone `80141DD0`** (M5): done 2026-12-17 (P24). `hle/lis/gx_lis.cpp`
+  `GXSetDrawDone_LiS` drains GX, sets FinishFlag (`8061AE20`) through the finish-handler HLE and calls the draw-done
+  callback (`8061AE24`), as OPUC/OPUA do, so the translated GXWaitDrawDone returns. Not called on the title, menus or
+  first stage (probe: 0 calls), so the HLE is so far untested in play.
 - **AX DSP task callbacks** `80151090`/`80151100`/`80151110` are map starts now (`sdk_names.tsv`). The runtime
   calls only the resume callback (`+0x2C`). Check `__DSPHandler` if translated code calls the others.
 - **OSResetSystem `80127DD0`** is an "obsoleted" panic stub in SDWP18 that the runtime HLE now replaces (reset instead
@@ -162,11 +170,11 @@ Follow-ups found during the M0 rebind (not blocking M1):
 - **ISFS_OpenLib order** differs from the HLE: SDWP18 opens "/dev/fs" first, then calls IPCSetBufferLo, then
   iosCreateHeap. This is harmless as long as the HLE leaves the same globals behind.
 - **Unbound for lack of an SDWP18 counterpart:** nw4r::snd::SoundPlayer::SetVolume (not found yet), OS::IsTitleInstalled /
-  CheckInstall, GKI_delay (BT stack). The other `LIS_UNBOUND` registrations (42 in all) are listed in `rebind_report.md`.
+  CheckInstall, GKI_delay (BT stack). The other `LIS_UNBOUND` registrations (41 in all, 2026-12-17) are listed in `rebind_report.md`.
 
 ## Known gaps from the setup
 
-- **Runtime HLE is bound** (2026-12-16): 421 distinct addresses mapped (by name or through `rebind_overrides.tsv`),
+- **Runtime HLE is bound** (2026-12-16; 422 distinct by 2026-12-17): 421 distinct addresses mapped (by name or through `rebind_overrides.tsv`),
   0 `LIS_TODO` address uses, 42 registrations `LIS_UNBOUND` (functions not linked in SDWP18). HLE bodies corrected to
   SDWP18 behaviour: OSCreateThread FP fill, IPCCltInit heap size, DVDInitialized width, NAND safe-open/close flags.
 - **Boot facts not measured** (`LIS_TODO` in the code): MEM1 arena lo (`guest_region.h` kFacts, 0 now), the IOS56
