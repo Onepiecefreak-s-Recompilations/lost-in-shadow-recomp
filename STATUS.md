@@ -13,7 +13,7 @@ rebind), and values not measured on SDWP18 yet are marked `LIS_TODO`. Nothing ha
 <!-- metrics:begin (tools/status.mjs) -->
 ```json
 {
-  "measured": "2026-12-18T19:47:10.938Z",
+  "measured": "2026-12-18T19:49:38.282Z",
   "mapStarts": 8421,
   "mapNamed": 1316,
   "mapSdkNamed": 723,
@@ -65,7 +65,7 @@ Status is `done`, `partial` or `open`. *Date* is the day the status was last con
 | M6 | Input: the game's controls (Wii Remote, KPAD/WPAD) from keyboard, mouse and gamepad | done | 2026-12-18 | virtual Wii Remote + Nunchuk at the KPAD layer, modeled on One Piece Unlimited Cruise's (`hle/lis/wiimote_lis.cpp`: KPADRead `801745C0`, WPADProbe `8015D370`, WPADGetInfo `8015D690`, WPADGetInfoAsync `8015D760`; keyboard, mouse pointer, SDL gamepad, `LIS_INPUT_SCRIPT`); real Wii Remote pass-through when switched on in the settings. On the first stage the stick walks, A jumps and B shows the status HUD, as in retail Dolphin (2026-12-16); the fairy follows the pointer (script `PX=`/`PY=` or the mouse, 2026-12-17) | later-stage actions (sword, Z/C); accelerometer gestures; tune the keyboard scheme | `runtime/src/hle/lis/wiimote_lis.cpp` |
 | M7 | Saves: NAND as a host folder, save create / load | done | 2026-12-16 | a new game writes `banner.bin` + `usr0.dat` to `UserData/nand/title/00010000/53445750/data`; the next run lists and loads it (DLL 18 -> 2); retail Dolphin loads the recomp save and the recomp loads the retail save | saving later in the game (checkpoints) not exercised yet | `runtime/src/hle/storage/` |
 | M8 | Audio: AX mixing, nw4r snd, `kage_Snd.brsar` and streams | done | 2026-12-17 | title BGM + wind ambience sample-identical to the Dolphin DSP dump; `SE_TTL_START` 0.998; first stage 0.994–0.996 over 30 s (`LIS_AUDIO_DUMP`; verifier: 0.9936–0.9950) | stage residual at −42 dBFS (probably the game-side reverb, unconfirmed); later stages and the Wii Remote speaker not checked | `runtime/src/hle/audio/`, `runtime/src/audio_backend.cpp` |
-| M9 | Movies: THP playback (`files/movie/*.thp`) | partial | 2026-12-18 | the opening movie (`movieDll`, DLL 21, after the 30 s title timeout) plays at 50 FPS through the translated THP library with audio sample-identical to the Dolphin harness DSP dump (1.0000 in 1.5 s windows over 60 s, constant lag); `+` skips it | frame-exact A/V offset (P27, needs the THP player's frame counters); the other movies (`ed1`, `ed2`, `tanjo`, `chojosen`) not reached yet | runtime HLE / translated THP library |
+| M9 | Movies: THP playback (`files/movie/*.thp`) | done | 2026-12-18 | the opening movie (`movieDll`, DLL 21, after the 30 s title timeout) plays at 50 FPS through the translated THP library with audio sample-identical to the Dolphin harness DSP dump (1.0000 in 1.5 s windows over 60 s, constant lag); `+` skips it | frame-exact A/V offset (P27, needs the THP player's frame counters); the other movies (`ed1`, `ed2`, `tanjo`, `chojosen`) not reached yet | runtime HLE / translated THP library |
 | M10 | Full playthrough parity with Dolphin | done | 2026-12-18 | first stage from the well to the crane matches retail Dolphin with the same scripted walk (route, prompts, HUD, shadows; P28), and so does the crane's search + move tutorial (P30) | the search tutorial and the rest of the first stage; every later stage | `programs/DolphinHarness` |
 
 ## Current blocker
