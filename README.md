@@ -1,7 +1,11 @@
+<img width="1651" height="430" alt="A Shadow's Recompilation" src="docs/banner.png" />
+
 # Lost in Shadow Recomp
 
 <p align="center">
-  <img alt="Target: Windows, Linux, macOS" src="https://img.shields.io/badge/target-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-0078D4">
+  <img alt="Windows 10 / 11, x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20%C2%B7%20x64-0078D4">
+  <img alt="Linux, x86_64 / aarch64" src="https://img.shields.io/badge/Linux-x86__64%20%2F%20aarch64-FCC624">
+  <img alt="macOS 12+, arm64 / x86_64" src="https://img.shields.io/badge/macOS-12%2B%20%C2%B7%20arm64%20%2F%20x86__64-555555">
   <img alt="PowerPC static recompilation" src="https://img.shields.io/badge/PowerPC-static%20recompilation-FF9F0A">
   <img alt="Status: in development" src="https://img.shields.io/badge/status-in%20development-E3B341">
   <a href="LICENSE"><img alt="License: GPLv3" src="https://img.shields.io/badge/license-GPLv3-2EA44F?logo=gnu&amp;logoColor=white"></a>
