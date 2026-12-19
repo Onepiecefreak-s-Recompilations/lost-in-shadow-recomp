@@ -127,10 +127,11 @@ an instrumented x86_64 build on `Prepare-NativePrebuilt.sh`, no game code; aarch
 training an instrumented aarch64 compiler hung in an SDL3 compiler check). The official release it replaced carried
 every back end and linked clang, lld and llvm-ar statically each on its own.
 `.github/workflows/toolchain.yml` builds both archives and publishes them as a `toolchain-*` prerelease of this
-repository when such a tag is pushed; `prepare-portable-tools.sh` pins each by SHA-256 and downloads it from the
-release of `LIS_SLIM_LLVM_REPOSITORY` (in CI: `$GITHUB_REPOSITORY`), and `LIS_SLIM_LLVM_ARCHIVE=<file>` uses a local
-build instead. No such release exists for this repository yet: the pins still name the archives the setup was taken
-over with, so the first `toolchain-*` tag here has to refresh them.
+repository when such a tag is pushed; `prepare-portable-tools.sh` pins each by SHA-256 and downloads it from
+`toolchain-llvm-22.1.8-r1` of this repository (also from forks and local runs; `LIS_SLIM_LLVM_REPOSITORY=<owner/name>`
+names another), and `LIS_SLIM_LLVM_ARCHIVE=<file>` uses a local build instead. That release carries opga-recomp's
+`toolchain-llvm-22.1.8-r1` archives unchanged (same SHA-256, built by the same `build-slim-llvm.sh`); a new
+`toolchain-*` tag here means new pins from its `SHA256SUMS`.
 
 Windows keeps llvm-mingw's own compiler. An x86-only build of the same commit in llvm-mingw's layout, ThinLTO plus a
 PGO profile trained on `Test-Recompilation.ps1`, compiled the translated game byte-identically and as fast, but

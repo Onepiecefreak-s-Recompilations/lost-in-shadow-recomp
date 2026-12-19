@@ -193,9 +193,6 @@ Follow-ups found during the M0 rebind (not blocking M1):
   REL pre-relocated at a fixed address (`translator/src/Translator.Core/Parsing/Rel/RelFile.cs`, `inputs.rel` in
   `recomp.yml`) with the game's own loader still running; port its parser and relocator, then add per-module tables
   at pinned bases that the runtime activates on link and drops on unlink, with the game's prologs/epilogs translated.
-- **Release toolchain.** The Linux portable toolchain (`launcher/prepare-portable-tools.sh`) downloads a slim LLVM
-  from a release of this repository (`LIS_SLIM_LLVM_REPOSITORY` / `$GITHUB_REPOSITORY`); none is published yet: push a
-  `toolchain-*` tag (`.github/workflows/toolchain.yml`) and refresh the SHA-256 pins, or set `LIS_SLIM_LLVM_ARCHIVE`.
 
 ## Temporary debug edits
 

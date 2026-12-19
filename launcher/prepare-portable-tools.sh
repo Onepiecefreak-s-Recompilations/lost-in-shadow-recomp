@@ -31,11 +31,11 @@ llvm_version=22.1.8
 # The release that carries the slim LLVM archives: toolchain.yml builds them when a toolchain-* tag is
 # pushed and publishes them with a SHA256SUMS file. The archives are pinned by SHA-256 below; a new
 # toolchain tag means new pins from that release's SHA256SUMS.
-# The GitHub repository (owner/name) whose release carries them: this repository in CI ($GITHUB_REPOSITORY), or
-# LIS_SLIM_LLVM_REPOSITORY. Not published for this repository yet (STATUS.md): until a toolchain-* tag has been
-# pushed here and the pins below were refreshed from its SHA256SUMS, set LIS_SLIM_LLVM_ARCHIVE to a local archive.
-slim_llvm_repository=${LIS_SLIM_LLVM_REPOSITORY:-${GITHUB_REPOSITORY:-}}
-slim_llvm_release=toolchain-llvm-22.1.8-r4
+# The GitHub repository (owner/name) whose release carries them: this project's repository, also for forks
+# and local runs, unless LIS_SLIM_LLVM_REPOSITORY names another. toolchain-llvm-22.1.8-r1 here carries the
+# archives of opga-recomp's toolchain-llvm-22.1.8-r1 unchanged (same SHA-256; same build-slim-llvm.sh).
+slim_llvm_repository=${LIS_SLIM_LLVM_REPOSITORY:-Onepiecefreak-s-Recompilations/lost-in-shadow-recomp}
+slim_llvm_release=toolchain-llvm-22.1.8-r1
 cmake_version=4.3.3
 ninja_version=1.13.2
 destination="$script_dir/artifacts/portable-tools"
@@ -75,13 +75,13 @@ done
 
 case "$arch" in
     x86_64) slim_llvm_asset=slim-llvm-$llvm_version-linux-x86_64.tar.xz
-            slim_llvm_sha256=58cff3470d69b9ac297303038270bbe6fe5a247463fefcde82705cd6c265cdba
+            slim_llvm_sha256=df1a958191789a61132a25857484d93148625d4d1185dbab7d2483efc8776ad5
             cmake_release_arch=x86_64
             cmake_sha256=927b2368a946c37269c3a66225ab00544e756459cdd0b5d0da438694fb9ff802
             ninja_asset=ninja-linux.zip
             ninja_sha256=5749cbc4e668273514150a80e387a957f933c6ed3f5f11e03fb30955e2bbead6 ;;
     aarch64) slim_llvm_asset=slim-llvm-$llvm_version-linux-aarch64.tar.xz
-            slim_llvm_sha256=e91600c6a07e215c677f01b860d7a86c2bffdbe17166cff075499089170284ae
+            slim_llvm_sha256=38c7a8b014c427bd9d159cf77a2bfdf392df0513de87cfafb2026f0cdab076c6
             cmake_release_arch=aarch64
             cmake_sha256=9ea38356dbd3e32e51029a3e09a0f2f8e117ef4fbcaad7a21ffb36409bbd5cb4
             ninja_asset=ninja-linux-aarch64.zip
