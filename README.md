@@ -1,6 +1,6 @@
 <img width="1651" height="430" alt="A Shadow's Recompilation" src="docs/banner.png" />
 
-# Lost in Shadow Recomp
+# A Shadow's Recompilation
 
 <p align="center">
   <img alt="Windows 10 / 11, x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20%C2%B7%20x64-0078D4">
