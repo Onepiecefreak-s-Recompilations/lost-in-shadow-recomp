@@ -22,7 +22,8 @@
 //             Nunchuk stick, left trigger = Z, left shoulder = C (as OPUC)
 //   script    LIS_INPUT_SCRIPT="<sec>:<buttons>[:<dur>],..." (seconds since the first KPADRead, default 0.15 s),
 //             buttons joined by '+': A B 1 2 PLUS MINUS HOME UP DOWN LEFT RIGHT Z C, SX=/SY= (stick -1..1),
-//             PX=/PY= (pointer -1..1). Example: "50:A:0.2" presses A 50 s after the first read.
+//             PX=/PY= (pointer -1..1, raw KPAD pos), MX=/MY= (mouse at this fraction 0..1 of the game window, through
+//             the same mapping as the real mouse). Example: "50:A:0.2" presses A 50 s after the first read.
 //   LIS_TRACE_INPUT=1 logs every change of the hold word.
 #include "abi_bridge.h"
 #include "guest_function_imports.h"
@@ -49,6 +50,9 @@
 #include <string>
 #include <vector>
 
+extern "C" uint32_t SCGetAspectRatio_HLE();   // hle/sc.cpp: the answer the game's SCGetAspectRatio gets
+float MkwPresentAspect();                     // dynamic_aspect.cpp (aurora_events.h): letterbox aspect, 0 = stretch
+
 namespace {
 
 // KPAD hold bits (the game's raw layout, Pad::GetHeld 8007FC40)
@@ -70,8 +74,8 @@ constexpr int32_t kErrNone = 0, kErrNoController = -1;
 struct ScriptEvent {
     double at = 0, dur = 0.15;
     uint32_t buttons = 0;
-    bool stick = false, pointer = false;
-    float sx = 0, sy = 0, px = 0, py = 0;
+    bool stick = false, pointer = false, mouse = false;
+    float sx = 0, sy = 0, px = 0, py = 0, mx = 0.5f, my = 0.5f;
 };
 
 struct Sample {
@@ -101,6 +105,8 @@ uint32_t ParseToken(const std::string& t, ScriptEvent& e) {
     if (t.rfind("SY=", 0) == 0) { e.stick = true; e.sy = std::strtof(t.c_str() + 3, nullptr); return 0; }
     if (t.rfind("PX=", 0) == 0) { e.pointer = true; e.px = std::strtof(t.c_str() + 3, nullptr); return 0; }
     if (t.rfind("PY=", 0) == 0) { e.pointer = true; e.py = std::strtof(t.c_str() + 3, nullptr); return 0; }
+    if (t.rfind("MX=", 0) == 0) { e.mouse = true; e.mx = std::strtof(t.c_str() + 3, nullptr); return 0; }
+    if (t.rfind("MY=", 0) == 0) { e.mouse = true; e.my = std::strtof(t.c_str() + 3, nullptr); return 0; }
     std::fprintf(stderr, "[lis] LIS_INPUT_SCRIPT: unknown token '%s'\n", t.c_str());
     return 0;
 }
@@ -150,6 +156,34 @@ void OpenGamepad() {
     SDL_free(ids);
 }
 
+// Mouse position (window units) -> KPAD pos. Cursor::UpdatePointer (800765E0) puts the cursor at 640x480 EFB
+// (320 + 320*pos.x*k, 240 + 240*pos.y), k = 80/99 (8061C0F0) when SCGetAspectRatio() == 1, else 1. So pos.x is
+// divided by k here, and the picture rect is the whole window (stretch) or the centred letterbox of a forced
+// 4:3 / 16:9 picture. pos.x then reaches +-1.2375 at the window edges in 16:9, as a real remote can.
+void MouseToPointer(float mx, float my, float ww, float wh, float& px, float& py) {
+    float left = 0, top = 0, cw = ww, ch = wh;
+    if (const float aspect = MkwPresentAspect(); aspect > 0.f) {
+        if (cw / ch > aspect) cw = ch * aspect; else ch = cw / aspect;
+        left = (ww - cw) * 0.5f;
+        top = (wh - ch) * 0.5f;
+    }
+    const float u = std::clamp((mx - left) / cw, 0.f, 1.f);
+    const float v = std::clamp((my - top) / ch, 0.f, 1.f);
+    constexpr float kWidePointerX = 0.80808080f;   // main.dol 8061C0F0 (0x3F4EDE62)
+    px = (u * 2.f - 1.f) / (SCGetAspectRatio_HLE() == 1 ? kWidePointerX : 1.f);
+    py = v * 2.f - 1.f;
+}
+
+// Size of the game window (for script MX=/MY=), 0x0 when there is none.
+void GameWindowSize(int& ww, int& wh) {
+    ww = wh = 0;
+    int count = 0;
+    if (SDL_Window** ws = SDL_GetWindows(&count)) {
+        if (count > 0) SDL_GetWindowSize(ws[0], &ww, &wh);
+        SDL_free(ws);
+    }
+}
+
 Sample Poll() {
     Sample s;
     const double t = std::chrono::duration<double>(std::chrono::steady_clock::now() - g.start).count();
@@ -158,6 +192,14 @@ Sample Poll() {
         s.hold |= e.buttons;
         if (e.stick) { s.sx += e.sx; s.sy += e.sy; }
         if (e.pointer) { s.pointerValid = true; s.px = e.px; s.py = e.py; }
+        if (e.mouse) {
+            int ww = 0, wh = 0;
+            GameWindowSize(ww, wh);
+            if (ww > 0 && wh > 0) {
+                s.pointerValid = true;
+                MouseToPointer(e.mx * ww, e.my * wh, static_cast<float>(ww), static_cast<float>(wh), s.px, s.py);
+            }
+        }
     }
     if (InputBindings::InputBlocked()) return s;
 
@@ -184,7 +226,7 @@ Sample Poll() {
         if (key(SDL_SCANCODE_H)) s.hold |= kHome;
     }
 
-    // Mouse: the pointer over the game window, buttons as A / B
+    // Mouse: the pointer over the game's picture, buttons as A / B
     if (SDL_Window* w = SDL_GetMouseFocus()) {
         float mx = 0, my = 0;
         const SDL_MouseButtonFlags mb = SDL_GetMouseState(&mx, &my);
@@ -192,8 +234,7 @@ Sample Poll() {
         SDL_GetWindowSize(w, &ww, &wh);
         if (ww > 0 && wh > 0 && !s.pointerValid) {
             s.pointerValid = true;
-            s.px = std::clamp(mx / ww * 2.f - 1.f, -1.f, 1.f);
-            s.py = std::clamp(my / wh * 2.f - 1.f, -1.f, 1.f);
+            MouseToPointer(mx, my, static_cast<float>(ww), static_cast<float>(wh), s.px, s.py);
         }
         if (mb & SDL_BUTTON_LMASK) s.hold |= kA;
         if (mb & SDL_BUTTON_RMASK) s.hold |= kB;

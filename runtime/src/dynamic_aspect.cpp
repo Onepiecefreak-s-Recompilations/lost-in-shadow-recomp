@@ -37,6 +37,14 @@ void UpdateMkwDynamicAspectSurface(uint32_t surfaceWidth, uint32_t surfaceHeight
     g_policyDirty = false;
 }
 
+float MkwPresentAspect() {
+    // Same choice as UpdateMkwDynamicAspectSurface: forced -> fit 4:3 or fixed 16:9 (centred), else stretch.
+    if (!g_requestedForceAspect.load(std::memory_order_acquire)) {
+        return 0.f;
+    }
+    return g_widescreen ? 16.f / 9.f : 4.f / 3.f;
+}
+
 void SetMkwForceAspect(bool enabled) {
     g_requestedForceAspect.store(enabled, std::memory_order_release);
 }

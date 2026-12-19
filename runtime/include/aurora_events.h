@@ -21,6 +21,8 @@
 void ConfigureMkwDynamicAspect(bool widescreen, bool forceAspect, uint32_t surfaceWidth, uint32_t surfaceHeight);
 void SetMkwForceAspect(bool enabled);
 void UpdateMkwDynamicAspectSurface(uint32_t surfaceWidth, uint32_t surfaceHeight);
+// Aspect of the picture inside the window when it is letterboxed (forced 4:3 / 16:9), 0 when it fills the window.
+float MkwPresentAspect();
 inline std::atomic_bool g_mkwDynamicAspectSurfacePending{false};
 
 namespace WindowPlacementPersistence {
