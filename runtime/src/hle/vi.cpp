@@ -627,10 +627,19 @@ void VI_HLE_SetXfbReady(uint32_t xfbAddr) {
 // the same defaults instead, so the two entry points share one body.
 static void SeedViStateForInit(CpuContext* ctx, const char* who)
 {
-    RT_LOG(RT_TAG_VI) << who << " called: seeding VI state (HLE)" << std::endl;
+    // The SDK's VIInit takes the TV format from the console's video setting and stores it in CurrTvMode, which the
+    // game's own VIGetTvFormat reads. Seed the console format from the region facts here, so the game sees the same
+    // format a real console reports before its first VIConfigure.
+    const uint32_t consoleTvFormat = ::GuestRegion::CurrentFacts().viTvFormat;
+    RT_LOG(RT_TAG_VI) << who << " called: seeding VI state (HLE), console TV format " << consoleTvFormat << std::endl;
     {
         std::lock_guard<std::mutex> lock(g_viMutex);
         EnsureInitializedLocked();
+        g_vi.tvFormat = consoleTvFormat;
+        g_vi.pendingTvFormat = consoleTvFormat;
+        g_vi.retraceInterval = IntervalForFormat(consoleTvFormat);
+        g_vi.pendingRetraceInterval = g_vi.retraceInterval;
+        WriteGuestStateLocked();
     }
     ViSetR3(ctx, 0);
 }
@@ -773,6 +782,9 @@ extern "C" void VIConfigure_HLE_801b9f6c(CpuContext* ctx)
             renderMode.xfbHeight != 0 ? renderMode.xfbHeight : renderMode.efbHeight;
         const uint32_t modeBits = static_cast<uint32_t>(renderMode.viTVmode) & 0x3u;
         g_vi.pendingScanMode = modeBits == 2u ? 2u : (modeBits == 1u ? 1u : 0u);
+        RT_LOG(RT_TAG_VI) << "VIConfigure: viTVmode " << static_cast<uint32_t>(renderMode.viTVmode) << " (TV format "
+                          << decodedTvFormat << ", scan " << g_vi.pendingScanMode << "), retrace "
+                          << g_vi.pendingRetraceInterval.count() << "us" << std::endl;
     }
 
     {

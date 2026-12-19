@@ -28,11 +28,14 @@ struct Facts {
 };
 
 // Lost in Shadow PAL ("A Shadow's Tale"): game id SDWP18 (boot.bin 0x00), game code 'SDWP' (title id
-// 00010000-53445750, tmd.bin), VI tv format 1 (PAL).
+// 00010000-53445750, tmd.bin). viTvFormat is the console's video mode, which the VIInit HLE seeds into CurrTvMode
+// 0x8061ACF0: always 5 (VI_EURGB60, a PAL Wii set to 60 Hz). main (80006A00) then picks the EuRGB60 render mode
+// 0x803AFEB0 and SetTargetFps(60), so the 3D game (retrace wait 2) runs at 30 fps with its 60 Hz timing instead of
+// 25 fps at PAL 50 Hz. Not user-configurable.
 // LIS_TODO: mem1ArenaLo is not measured yet. It must come from SDWP18's OSInit (the BI2 / __ArenaLo branch) or a
 // retail boot in Dolphin, never from another game. 0 = unknown; the low-memory seeds in system_bridge.cpp are wrong
 // until it is filled in (STATUS.md M3).
-inline constexpr Facts kFacts = {"SDWP18", 0x53445750u, 1u, 0x00000000u /* LIS_TODO */, "EUR", "RVL-001(EUR)", "LEH", "PAL", "EU"};
+inline constexpr Facts kFacts = {"SDWP18", 0x53445750u, 5u /* VI_EURGB60 */, 0x00000000u /* LIS_TODO */, "EUR", "RVL-001(EUR)", "LEH", "PAL", "EU"};
 
 inline const Facts& CurrentFacts() noexcept { return kFacts; }
 
