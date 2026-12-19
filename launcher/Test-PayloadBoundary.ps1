@@ -7,7 +7,7 @@ param(
 
 # Fails the release build when the installer payload carries anything derived from the game: a
 # translated executable, the user's disc or its files, translator output, or the product icon made
-# from the save banner. The payload ships tools and sources only; the user's machine produces the rest.
+# from the save icon. The payload ships tools and sources only; the user's machine produces the rest.
 
 $ErrorActionPreference = 'Stop'
 $PayloadRoot = [IO.Path]::GetFullPath($PayloadRoot)

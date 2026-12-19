@@ -1,9 +1,10 @@
 // Builds the product icon of Lost in Shadow Recomp from the user's own disc dump.
-//   node tools/make-icon.mjs [--dvd <DATA root>] [--out <dir>] [--frame N] [--tpl <path relative to DATA/files>]
-// Source: a TPL in the user's dump holding a 48x48 RGB5A3 save icon frame (image N).
-// LIS_TODO: the SDWP18 source of the save icon is not identified yet (files/opening.bnr holds the channel banner
-// and icon inside U8 archives; the save banner may be built by the game). Until --tpl names one, the tool reports
-// that there is no icon source and exits 0: the executable is then built without an icon.
+//   node tools/make-icon.mjs [--dvd <DATA root>] [--out <dir>] [--frame 0-4]
+// Source: files/data/saveicon.bin, the pack the game builds its Wii save banner from (game vault entities/disc-layout,
+// "Save data"). Pack: u32 count, u32 offsets[count]; each entry {u32 rawSize, u32 codec (7 = zlib), u32 rawSize,
+// u32 compressedSize, zlib stream}. Entry 0 and 6-11 are 192x64 banners, entries 1-5 the five 48x48 icon frames that
+// banner.bin carries, all behind a 0x80-byte texture header (marker 0x1002 at +0x58, width/height u16 at +0x5C/+0x5E,
+// size u32 at +0x60, data offset u32 at +0x64) with RGB5A3 texels. --frame picks the icon frame (entry frame + 1).
 // Output (default build/icon/): lis_recomp.ico (16-256 px, PNG entries), lis_recomp.png (256 px),
 // lis_recomp_48.png (the frame as stored) and lis_recomp.rc for the resource compiler.
 // The icon is game art, so it is generated into build/ like the translated code and never committed.
@@ -18,17 +19,23 @@ const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
 const dvd = path.resolve(opt('--dvd', path.join(root, 'data/extract/DATA')));
 const out = path.resolve(opt('--out', path.join(root, 'build/icon')));
-const frame = Number(opt('--frame', '1'));
+const frame = Number(opt('--frame', '0'));
+const packRel = 'data/saveicon.bin';
+const iconFrames = 5;
 
-// ---- TPL (big-endian): magic 0x0020AF30, image count, image table offset; image header {h u16, w u16, fmt u32, data u32}
-function readTpl(buf, index) {
-    if (buf.readUInt32BE(0) !== 0x0020af30) throw new Error('not a TPL file');
-    const count = buf.readUInt32BE(4), table = buf.readUInt32BE(8);
-    if (index >= count) throw new Error(`TPL has ${count} images, no image ${index}`);
-    const ih = buf.readUInt32BE(table + index * 8);
-    const h = buf.readUInt16BE(ih), w = buf.readUInt16BE(ih + 2), fmt = buf.readUInt32BE(ih + 4), data = buf.readUInt32BE(ih + 8);
-    if (fmt !== 5) throw new Error(`image ${index} is GX format ${fmt}, expected 5 (RGB5A3)`);
-    return { w, h, rgba: decodeRgb5a3(buf, data, w, h) };
+// ---- saveicon.bin pack entry -> {w, h, rgba}
+function readSaveIcon(buf, entry) {
+    const count = buf.readUInt32BE(0);
+    if (count !== 12) throw new Error(`saveicon.bin has ${count} entries, expected 12`);
+    const off = buf.readUInt32BE(4 + entry * 4);
+    const raw = buf.readUInt32BE(off), codec = buf.readUInt32BE(off + 4);
+    if (codec !== 7) throw new Error(`saveicon.bin entry ${entry} has codec ${codec}, expected 7 (zlib)`);
+    const tex = zlib.inflateSync(buf.subarray(off + 16));
+    if (tex.length !== raw) throw new Error(`saveicon.bin entry ${entry} inflates to ${tex.length} bytes, expected ${raw}`);
+    if (tex.readUInt16BE(0x58) !== 0x1002) throw new Error(`saveicon.bin entry ${entry} has no 0x1002 image record`);
+    const w = tex.readUInt16BE(0x5c), h = tex.readUInt16BE(0x5e), size = tex.readUInt32BE(0x60), data = tex.readUInt32BE(0x64);
+    if (size !== w * h * 2 || data + size > tex.length) throw new Error(`saveicon.bin entry ${entry}: ${w}x${h} image does not fit`);
+    return { w, h, rgba: decodeRgb5a3(tex, data, w, h) };
 }
 
 // RGB5A3: 4x4 texel tiles, 16-bit BE texels. Top bit set: RGB555 opaque; clear: A3 RGB444.
@@ -114,17 +121,17 @@ function ico(images) {   // images: [{size, png}]
     return Buffer.concat([head, ...images.map(im => im.png)]);
 }
 
-const tplRel = opt('--tpl', '');
-if (!tplRel) {
-    console.log('[make-icon] no icon source for SDWP18 chosen yet (LIS_TODO); building without a product icon');
-    process.exit(0);
-}
-const tplPath = path.join(dvd, 'files', tplRel);
-if (!fs.existsSync(tplPath)) {
-    console.error(`[make-icon] ${tplPath} not found; pass --dvd <extracted DATA root>`);
+if (!Number.isInteger(frame) || frame < 0 || frame >= iconFrames) {
+    console.error(`[make-icon] --frame must be 0-${iconFrames - 1}`);
     process.exit(2);
 }
-const icon = readTpl(fs.readFileSync(tplPath), frame);
+const packPath = path.join(dvd, 'files', packRel);
+if (!fs.existsSync(packPath)) {
+    console.error(`[make-icon] ${packPath} not found; pass --dvd <extracted DATA root>`);
+    process.exit(2);
+}
+const icon = readSaveIcon(fs.readFileSync(packPath), frame + 1);
+if (icon.w !== 48 || icon.h !== 48) throw new Error(`icon frame ${frame} is ${icon.w}x${icon.h}, expected 48x48`);
 fs.mkdirSync(out, { recursive: true });
 const sizes = [16, 24, 32, 48, 64, 128, 256];
 const entries = sizes.map(s => ({ size: s, png: png(s === icon.w ? icon.rgba : resize(icon.rgba, icon.w, icon.h, s, s), s, s) }));
@@ -132,4 +139,4 @@ fs.writeFileSync(path.join(out, 'lis_recomp.ico'), ico(entries));
 fs.writeFileSync(path.join(out, 'lis_recomp.png'), entries.at(-1).png);
 fs.writeFileSync(path.join(out, 'lis_recomp_48.png'), png(icon.rgba, icon.w, icon.h));
 fs.writeFileSync(path.join(out, 'lis_recomp.rc'), '1 ICON "lis_recomp.ico"\n');
-console.log(`[make-icon] ${path.relative(root, tplPath)} image ${frame} (${icon.w}x${icon.h} RGB5A3) -> ${path.join(out, 'lis_recomp.ico')} (${sizes.join('/')} px)`);
+console.log(`[make-icon] ${packRel} icon frame ${frame} (${icon.w}x${icon.h} RGB5A3) -> ${path.join(out, 'lis_recomp.ico')} (${sizes.join('/')} px)`);

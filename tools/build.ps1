@@ -74,7 +74,7 @@ foreach ($s in $run) {
             } finally { Pop-Location }
         }
         'configure' {
-            # Product icon from the user's dump -> build/icon (no icon source chosen for SDWP18 yet: make-icon skips)
+            # Product icon from the user's dump (files/data/saveicon.bin, save icon frame 0) -> build/icon
             Invoke-Step 'icon' { node "$root/tools/make-icon.mjs" --dvd "$data/extract/DATA" --out "$root/build/icon" }
             Invoke-Step 'configure' {
                 cmake -S "$root/runtime" -B "$root/build/native" -G Ninja -DCMAKE_BUILD_TYPE=Release `

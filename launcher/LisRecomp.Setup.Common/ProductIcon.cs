@@ -5,31 +5,31 @@ using System.Text;
 namespace LisRecomp.Setup.Common;
 
 /// <summary>
-/// Builds the product icon from the user's own disc, like tools/make-icon.mjs in a developer checkout. The source
-/// is a TPL in the disc's DATA tree whose image <c>frame</c> is a 48x48 RGB5A3 save icon frame. The icon is game
-/// art, so it is generated on the user's machine and never shipped in a release payload.
-/// LIS_TODO: no SDWP18 icon source is chosen yet (<see cref="TplRelativePath"/> is null), so the product is built
-/// without an icon until one is identified (files/opening.bnr holds the channel icon inside U8 archives).
+/// Builds the product icon from the user's own disc, like tools/make-icon.mjs in a developer checkout. The source is
+/// <c>files/data/saveicon.bin</c>, the pack the game builds its Wii save banner from: <c>u32 count, u32 offsets[count]</c>,
+/// each entry <c>{u32 rawSize, u32 codec (7 = zlib), u32 rawSize, u32 compressedSize, zlib stream}</c>. Entries 1-5 are
+/// the five 48x48 RGB5A3 save icon frames (entry 0 and 6-11 are 192x64 banners), each behind a 0x80-byte texture
+/// header. The icon is game art, so it is generated on the user's machine and never shipped in a release payload.
 /// </summary>
 public static class ProductIcon
 {
     public const string BaseName = "lis_recomp";
-    /// <summary>The icon source relative to the DATA root, or null while none is known for the game.</summary>
-    public static readonly string? TplRelativePath = null;
-    private const uint TplMagic = 0x0020AF30;
-    private const uint GxRgb5A3 = 5;
+    public static readonly string SaveIconRelativePath = Path.Combine("files", "data", "saveicon.bin");
+    public const int IconFrames = 5;
+    private const int PackEntries = 12;
+    private const uint CodecZlib = 7;
+    private const ushort ImageRecordMarker = 0x1002;
     private static readonly int[] IcoSizes = [16, 24, 32, 48, 64, 128, 256];
 
     /// <summary>Writes the .ico, the 256 px and 48 px PNGs and the .rc into <paramref name="outputDirectory"/>.</summary>
-    /// <returns>The path of the 256 px PNG, or null when there is no icon source (the product gets no icon).</returns>
-    public static string? Generate(string dataRoot, string outputDirectory, int frame = 1, string? tplRelativePath = null)
+    /// <param name="frame">The save icon frame, 0-4; frame 0 is the first one the save shows.</param>
+    /// <returns>The path of the 256 px PNG.</returns>
+    public static string Generate(string dataRoot, string outputDirectory, int frame = 0)
     {
-        tplRelativePath ??= TplRelativePath;
-        if (tplRelativePath is null) return null;
-        var tplPath = Path.Combine(dataRoot, tplRelativePath);
-        if (!File.Exists(tplPath))
-            throw new FileNotFoundException("The game's save banner (the product icon source) is missing.", tplPath);
-        var (width, height, rgba) = ReadTpl(File.ReadAllBytes(tplPath), frame);
+        var packPath = Path.Combine(dataRoot, SaveIconRelativePath);
+        if (!File.Exists(packPath))
+            throw new FileNotFoundException("The game's save icon pack (the product icon source) is missing.", packPath);
+        var (width, height, rgba) = ReadSaveIcon(File.ReadAllBytes(packPath), frame);
 
         Directory.CreateDirectory(outputDirectory);
         var entries = IcoSizes
@@ -45,29 +45,40 @@ public static class ProductIcon
         return png256;
     }
 
-    public static (int Width, int Height, byte[] Rgba) ReadTpl(byte[] buffer, int index)
+    /// <summary>Decodes save icon frame <paramref name="frame"/> (pack entry frame + 1) of saveicon.bin.</summary>
+    public static (int Width, int Height, byte[] Rgba) ReadSaveIcon(byte[] pack, int frame)
     {
+        if (frame < 0 || frame >= IconFrames)
+            throw new InvalidDataException($"The save icon has frames 0-{IconFrames - 1}, no frame {frame}.");
         try
         {
-            var data = buffer.AsSpan();
-            if (BinaryPrimitives.ReadUInt32BigEndian(data) != TplMagic)
-                throw new InvalidDataException("The save banner is not a TPL file.");
-            var count = BinaryPrimitives.ReadUInt32BigEndian(data[4..]);
-            var table = (int)BinaryPrimitives.ReadUInt32BigEndian(data[8..]);
-            if (index < 0 || index >= count)
-                throw new InvalidDataException($"The save banner has {count} images, no image {index}.");
-            var header = (int)BinaryPrimitives.ReadUInt32BigEndian(data[(table + index * 8)..]);
-            var height = BinaryPrimitives.ReadUInt16BigEndian(data[header..]);
-            var width = BinaryPrimitives.ReadUInt16BigEndian(data[(header + 2)..]);
-            var format = BinaryPrimitives.ReadUInt32BigEndian(data[(header + 4)..]);
-            var offset = (int)BinaryPrimitives.ReadUInt32BigEndian(data[(header + 8)..]);
-            if (format != GxRgb5A3)
-                throw new InvalidDataException($"Save banner image {index} is GX format {format}, expected 5 (RGB5A3).");
-            return (width, height, DecodeRgb5A3(data, offset, width, height));
+            var data = pack.AsSpan();
+            var count = BinaryPrimitives.ReadUInt32BigEndian(data);
+            if (count != PackEntries)
+                throw new InvalidDataException($"The save icon pack has {count} entries, expected {PackEntries}.");
+            var entry = (int)BinaryPrimitives.ReadUInt32BigEndian(data[(4 + (frame + 1) * 4)..]);
+            var rawSize = (int)BinaryPrimitives.ReadUInt32BigEndian(data[entry..]);
+            var codec = BinaryPrimitives.ReadUInt32BigEndian(data[(entry + 4)..]);
+            if (codec != CodecZlib)
+                throw new InvalidDataException($"Save icon frame {frame} has codec {codec}, expected 7 (zlib).");
+            var texture = new byte[rawSize];
+            using (var zlib = new ZLibStream(new MemoryStream(pack, entry + 16, pack.Length - entry - 16),
+                       CompressionMode.Decompress))
+                zlib.ReadExactly(texture);
+            var tex = texture.AsSpan();
+            if (BinaryPrimitives.ReadUInt16BigEndian(tex[0x58..]) != ImageRecordMarker)
+                throw new InvalidDataException($"Save icon frame {frame} has no image record.");
+            int width = BinaryPrimitives.ReadUInt16BigEndian(tex[0x5C..]);
+            int height = BinaryPrimitives.ReadUInt16BigEndian(tex[0x5E..]);
+            var size = (int)BinaryPrimitives.ReadUInt32BigEndian(tex[0x60..]);
+            var offset = (int)BinaryPrimitives.ReadUInt32BigEndian(tex[0x64..]);
+            if (width != 48 || height != 48 || size != width * height * 2 || offset + size > texture.Length)
+                throw new InvalidDataException($"Save icon frame {frame} is not a 48x48 RGB5A3 image.");
+            return (width, height, DecodeRgb5A3(tex, offset, width, height));
         }
-        catch (ArgumentOutOfRangeException)
+        catch (Exception e) when (e is ArgumentOutOfRangeException or EndOfStreamException)
         {
-            throw new InvalidDataException("The save banner TPL is truncated.");
+            throw new InvalidDataException("The save icon pack is truncated.");
         }
     }
 

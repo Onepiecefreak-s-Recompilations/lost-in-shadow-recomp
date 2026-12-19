@@ -247,7 +247,7 @@ internal static class Program
     {
         var dataRoot = NonEmpty(flags, "data-root") ?? throw new ArgumentException("make-icon requires --data-root DIR.");
         var output = NonEmpty(flags, "out") ?? throw new ArgumentException("make-icon requires --out DIR.");
-        Console.WriteLine(ProductIcon.Generate(dataRoot, output) ?? "No icon source is known for this game yet; no icon was written.");
+        Console.WriteLine(ProductIcon.Generate(dataRoot, output));
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using Tomlyn;
 using LisRecomp.Setup.Common;
@@ -63,7 +64,7 @@ internal static class SelfTests
         Test("Game inspection state machine", TestGameStateMachine, failures);
         Test("Products report contract", TestProductsReport, failures);
         Test("Build progress step ids", TestBuildProgressSteps, failures);
-        Test("Product icon from the save banner", TestProductIcon, failures);
+        Test("Product icon from the save icon pack", TestProductIcon, failures);
         Test("SYSCONF seeding", TestSysconfSeed, failures);
         Test("SYSCONF in a chosen language", TestSysconfLanguage, failures);
         Test("Product names match the runtime", TestProductNames, failures);
@@ -196,49 +197,58 @@ internal static class SelfTests
     private static void WriteFakeExtractedDisc(string data)
     {
         Directory.CreateDirectory(Path.Combine(data, "sys"));
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(data, FakeIconTplRelativePath))!);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(data, ProductIcon.SaveIconRelativePath))!);
         File.WriteAllText(Path.Combine(data, "sys", "main.dol"), "stand-in dol");
         File.WriteAllText(Path.Combine(data, "sys", "fst.bin"), "fst");
         File.WriteAllText(Path.Combine(data, "sys", "boot.bin"), ProductNames.GameId + new string('\0', 26));
-        File.WriteAllBytes(Path.Combine(data, FakeIconTplRelativePath), FakeBannerTpl());
+        File.WriteAllBytes(Path.Combine(data, ProductIcon.SaveIconRelativePath), FakeSaveIconPack());
     }
 
-    /// <summary>Where the self-tests put their synthetic icon TPL (the game has no icon source chosen yet).</summary>
-    private static readonly string FakeIconTplRelativePath = Path.Combine("files", "selftest", "icon.tpl");
-
     /// <summary>
-    /// A save banner with the game's layout (image 0 a 192x64 banner, images 1 and 2 48x48 icon frames, all RGB5A3),
-    /// filled with a synthetic pattern. No game art is involved.
+    /// A save icon pack with the game's layout (12 zlib entries behind 0x80-byte texture headers: entry 0 and 6-11
+    /// 192x64 banners, entries 1-5 48x48 icon frames, all RGB5A3), filled with a synthetic pattern. No game art is
+    /// involved.
     /// </summary>
-    private static byte[] FakeBannerTpl()
+    private static byte[] FakeSaveIconPack(uint codec = 7)
     {
-        (int W, int H)[] images = [(192, 64), (48, 48), (48, 48)];
-        const int table = 12;
-        var headers = table + images.Length * 8;
-        var dataStart = headers + images.Length * 36;
-        var size = dataStart + images.Sum(image => image.W * image.H * 2);
-        var tpl = new byte[size];
-        BinaryPrimitives.WriteUInt32BigEndian(tpl, 0x0020AF30);
-        BinaryPrimitives.WriteUInt32BigEndian(tpl.AsSpan(4), (uint)images.Length);
-        BinaryPrimitives.WriteUInt32BigEndian(tpl.AsSpan(8), table);
-        var data = dataStart;
-        for (var i = 0; i < images.Length; i++)
+        const int entries = 12, header = 0x80;
+        var blobs = new List<byte[]>();
+        for (var e = 0; e < entries; e++)
         {
-            var header = headers + i * 36;
-            BinaryPrimitives.WriteUInt32BigEndian(tpl.AsSpan(table + i * 8), (uint)header);
-            BinaryPrimitives.WriteUInt16BigEndian(tpl.AsSpan(header), (ushort)images[i].H);
-            BinaryPrimitives.WriteUInt16BigEndian(tpl.AsSpan(header + 2), (ushort)images[i].W);
-            BinaryPrimitives.WriteUInt32BigEndian(tpl.AsSpan(header + 4), 5);
-            BinaryPrimitives.WriteUInt32BigEndian(tpl.AsSpan(header + 8), (uint)data);
-            for (var t = 0; t < images[i].W * images[i].H; t++)
+            var (w, h) = e is >= 1 and <= 5 ? (48, 48) : (192, 64);
+            var texture = new byte[header + w * h * 2];
+            BinaryPrimitives.WriteUInt16BigEndian(texture.AsSpan(0x58), 0x1002);
+            BinaryPrimitives.WriteUInt16BigEndian(texture.AsSpan(0x5C), (ushort)w);
+            BinaryPrimitives.WriteUInt16BigEndian(texture.AsSpan(0x5E), (ushort)h);
+            BinaryPrimitives.WriteUInt32BigEndian(texture.AsSpan(0x60), (uint)(w * h * 2));
+            BinaryPrimitives.WriteUInt32BigEndian(texture.AsSpan(0x64), header);
+            for (var t = 0; t < w * h; t++)
             {
                 // Alternate an opaque RGB555 texel and a translucent A3RGB444 texel.
                 var texel = (t & 1) == 0 ? (ushort)(0x8000 | ((t % 32) << 10) | 0x1F) : (ushort)((3 << 12) | 0x0F0);
-                BinaryPrimitives.WriteUInt16BigEndian(tpl.AsSpan(data + t * 2), texel);
+                BinaryPrimitives.WriteUInt16BigEndian(texture.AsSpan(header + t * 2), texel);
             }
-            data += images[i].W * images[i].H * 2;
+            using var compressed = new MemoryStream();
+            using (var zlib = new ZLibStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
+                zlib.Write(texture);
+            var blob = new byte[16 + compressed.Length];
+            BinaryPrimitives.WriteUInt32BigEndian(blob, (uint)texture.Length);
+            BinaryPrimitives.WriteUInt32BigEndian(blob.AsSpan(4), codec);
+            BinaryPrimitives.WriteUInt32BigEndian(blob.AsSpan(8), (uint)texture.Length);
+            BinaryPrimitives.WriteUInt32BigEndian(blob.AsSpan(12), (uint)compressed.Length);
+            compressed.ToArray().CopyTo(blob, 16);
+            blobs.Add(blob);
         }
-        return tpl;
+        var pack = new byte[4 + entries * 4 + blobs.Sum(blob => blob.Length)];
+        BinaryPrimitives.WriteUInt32BigEndian(pack, entries);
+        var offset = 4 + entries * 4;
+        for (var e = 0; e < entries; e++)
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(pack.AsSpan(4 + e * 4), (uint)offset);
+            blobs[e].CopyTo(pack, offset);
+            offset += blobs[e].Length;
+        }
+        return pack;
     }
 
     private static void TestAcceptedExtension(string extension)
@@ -1828,10 +1838,8 @@ internal static class SelfTests
             var data = Path.Combine(root, "DATA");
             WriteFakeExtractedDisc(data);
             var output = Path.Combine(root, "icon");
-            if (ProductIcon.TplRelativePath is null && ProductIcon.Generate(data, output) is not null)
-                throw new Exception("An icon was written although the game has no icon source.");
-            var png = ProductIcon.Generate(data, output, tplRelativePath: FakeIconTplRelativePath);
-            if (png is null || !png.Equals(Path.Combine(output, ProductIcon.BaseName + ".png"), StringComparison.Ordinal))
+            var png = ProductIcon.Generate(data, output);
+            if (!png.Equals(Path.Combine(output, ProductIcon.BaseName + ".png"), StringComparison.Ordinal))
                 throw new Exception("The returned PNG is not the 256 px icon.");
 
             static void ExpectPng(string path, int size)
@@ -1855,8 +1863,8 @@ internal static class SelfTests
                 throw new Exception("The resource script does not name the icon.");
 
             // The decoder honours both RGB5A3 texel forms.
-            var (width, height, rgba) = ProductIcon.ReadTpl(FakeBannerTpl(), 1);
-            if (width != 48 || height != 48) throw new Exception("Image 1 is not the 48x48 icon frame.");
+            var (width, height, rgba) = ProductIcon.ReadSaveIcon(FakeSaveIconPack(), 0);
+            if (width != 48 || height != 48) throw new Exception("Frame 0 is not the 48x48 icon frame.");
             if (rgba[3] != 255 || rgba[2] != 255)
                 throw new Exception("An opaque RGB555 texel decoded wrongly.");
             if (rgba[4 + 3] != (byte)Math.Round(3 * 255 / 7.0, MidpointRounding.AwayFromZero) || rgba[4 + 1] != 0xFF)
@@ -1864,14 +1872,28 @@ internal static class SelfTests
 
             try
             {
-                ProductIcon.ReadTpl(new byte[16], 1);
-                throw new Exception("A file without the TPL magic was accepted.");
+                ProductIcon.ReadSaveIcon(new byte[16], 0);
+                throw new Exception("A pack without the 12 entries was accepted.");
             }
             catch (InvalidDataException) { }
             try
             {
-                ProductIcon.ReadTpl(FakeBannerTpl(), 5);
-                throw new Exception("A missing TPL image was accepted.");
+                ProductIcon.ReadSaveIcon(FakeSaveIconPack(), 5);
+                throw new Exception("A missing icon frame was accepted.");
+            }
+            catch (InvalidDataException) { }
+            try
+            {
+                ProductIcon.ReadSaveIcon(FakeSaveIconPack(codec: 1), 0);
+                throw new Exception("An entry that is not zlib was accepted.");
+            }
+            catch (InvalidDataException) { }
+            var truncated = FakeSaveIconPack();
+            try
+            {
+                // Cut inside frame 0 (pack entry 1), 20 bytes into its zlib stream.
+                ProductIcon.ReadSaveIcon(truncated[..((int)BinaryPrimitives.ReadUInt32BigEndian(truncated.AsSpan(8)) + 36)], 0);
+                throw new Exception("A truncated pack was accepted.");
             }
             catch (InvalidDataException) { }
         }

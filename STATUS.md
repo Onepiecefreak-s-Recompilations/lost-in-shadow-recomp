@@ -184,8 +184,9 @@ Follow-ups found during the M0 rebind (not blocking M1):
   game's engine hooks (virtual Wii Remote, engine coroutines on host fibers, boot milestone markers) were removed
   with it and have no LiS counterpart yet.
   `tools/status.mjs` already looks for `[lis] milestone <name>` lines (main, disc-read, rel-link, first-draw, frame).
-- **No product icon source.** `tools/make-icon.mjs` and the setup's `ProductIcon` build without an icon until an
-  SDWP18 icon source is chosen (`opening.bnr` holds the channel icon in U8 archives).
+- **Product icon (2026-12-19).** `tools/make-icon.mjs` and the setup's `ProductIcon` build the exe icon from
+  `files/data/saveicon.bin` entry 1 (save icon frame 0, 48x48 RGB5A3), the frame the game writes into the save's
+  `banner.bin` (vault `entities/disc-layout`, "Save data"), as opuc1 does from its save banner TPL.
 - **REL support** does not exist in the translator or the runtime (M4). Measured in Dolphin (vault
   `entities/rel-modules`): every module has id 1, the game links one at a time and unlinks it (epilog) before the next,
   and the load address varies by module (boot: `strapdll.rel` at `0x806EFA80`; title: `lytTitledll.rel` at
