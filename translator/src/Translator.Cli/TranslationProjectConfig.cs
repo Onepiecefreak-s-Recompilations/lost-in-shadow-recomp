@@ -65,7 +65,7 @@ internal sealed class TranslationProjectConfig
 
         var dolDto = dto.Inputs?.Dol ?? throw new InvalidDataException("Translation project requires inputs.dol.");
         var dol = ResolveInput(workspaceRoot, dolDto, "inputs.dol");
-        // REL modules linked ahead of time by tools/rel-link.mjs (optional): their sections join the DOL's.
+        // REL modules linked ahead of time by rel-link (optional): their sections join the DOL's.
         var relLayout = string.IsNullOrWhiteSpace(dto.Inputs?.RelLayout) ? null : ResolvePath(workspaceRoot, dto.Inputs!.RelLayout!);
 
         var entryPoints = (dto.Translation?.EntryPoints ?? [])

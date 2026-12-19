@@ -133,6 +133,7 @@ public sealed class ConsoleInstallReporter : IInstallReporter
 /// the two sets disagree, so progress never depends on matching reworded English prose.</summary>
 public static class BuildStepIds
 {
+    public const string LinkRel = "link-rel";
     public const string ReuseTranslation = "reuse-translation";
     public const string Translate = "translate";
     public const string GenerateDataInit = "generate-data-init";
@@ -156,6 +157,7 @@ public sealed class BuildProgressWindow
 
     private static readonly (string Id, double Fraction, string Message)[] Steps =
     [
+        (BuildStepIds.LinkRel, 0.04, "Linking the game's REL modules"),
         (BuildStepIds.Translate, 0.08, "Translating " + ProductNames.GameTitle),
         (BuildStepIds.ReuseTranslation, 0.38, "Reusing the completed translation"),
         (BuildStepIds.GenerateDataInit, 0.44, "Generating game data initialization"),

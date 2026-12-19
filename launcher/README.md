@@ -28,8 +28,11 @@ setup updates the installation (the disc image is asked for again).
 **macOS.** `lis-recomp-setup.pkg` installs a setup app that runs the same flow in Terminal.
 
 The disc check needs `sys/main.dol` (SHA-256 pinned in `projects/lis/recomp.yml`), `sys/boot.bin` (game id `SDWP18`)
-and `sys/fst.bin`. The REL modules in `files/dll/` stay in the extracted disc like every other file; the build will
-read them once REL support exists (M4).
+and `sys/fst.bin`. The build links the disc's REL modules (`files/dll/*.rel`) at their pinned bases in the REL region
+before translating (`Translator.Cli rel-link`, build step `link-rel`): Windows copies them to `BuildWorkspace\Assets\dll`
+beside `main.dol`, Linux and macOS read them from the extracted `Assets/DATA/files/dll`. The REL module table holds
+bytes of those files, so it is compiled per installation (`runtime/game/rel_modules.cpp`), never into the precompiled
+runtime; `Test-PayloadBoundary.ps1` fails a release whose runtime archive defines it.
 
 The Wii system settings (`SYSCONF`, NAND `/shared2/sys/SYSCONF`) carry the console language (IPL.LNG), which the SDK
 reads at boot. Every setup run (install, update, repair) installs the SYSCONF into the NAND the runtime uses and

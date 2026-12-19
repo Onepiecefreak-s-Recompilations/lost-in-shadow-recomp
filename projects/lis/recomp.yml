@@ -12,7 +12,7 @@ project:
 memory:
   base: 0x80000000
   # MEM1 (24 MiB) plus the recompilation's REL region 0x81800000-0x81C00000 (runtime/include/guest_abi/rel_region.h),
-  # where tools/rel-link.mjs pins the 34 REL modules. The game is still told MEM1 is 24 MiB.
+  # where Translator.Cli rel-link pins the 34 REL modules. The game is still told MEM1 is 24 MiB.
   size: 0x01C00000          # DOL + bss end at 0x8061EF60 (bss 0x803E3C00 + 0x23B360)
   sda_base: 0x8061EEE0      # r13, __init_registers 80004294/80004298 (lis 0x8061 / ori 0xeee0) = data6 0x80616EE0 + 0x8000
   sda2_base: 0x80623560     # r2,  __init_registers 8000428c/80004290 (lis 0x8062 / ori 0x3560) = data7 0x8061B560 + 0x8000
@@ -36,7 +36,8 @@ inputs:
     # sys/main.dol of the DATA partition extracted with wit into data/extract/DATA at the repo root (4,090,272 bytes)
     path: data/extract/DATA/sys/main.dol
     sha256: 7ec2cc886b5501c1c909c4414060ad0e38aa8058230809bdab497252cd42848c
-  # The 34 files/dll/*.rel modules linked at pinned bases by tools/rel-link.mjs (build.ps1 -Stage map).
+  # The 34 files/dll/*.rel modules linked at pinned bases by Translator.Cli rel-link (tools/build.ps1 -Stage map;
+  # an installation runs it on the user's disc in launcher/LocalBuild.ps1 / local-build.sh).
   rel_layout: generated/rel/rel_layout.json
 
 translation:

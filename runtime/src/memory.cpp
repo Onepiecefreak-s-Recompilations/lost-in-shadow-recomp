@@ -493,7 +493,7 @@ Memory::Config Memory::Config::WiiDefaults() {
         .sizeBytes = Memory::kMem2Size,
     });
 
-    // REL region: the pinned slots of the game's REL modules (guest_abi/rel_region.h, tools/rel-link.mjs). It sits
+    // REL region: the pinned slots of the game's REL modules (guest_abi/rel_region.h, Translator.Cli rel-link). It sits
     // right above MEM1 but has its own backing store, so the game's MEM1 size (and its arena) is unchanged.
     config.regions.push_back(RegionConfig{
         .name = "REL",

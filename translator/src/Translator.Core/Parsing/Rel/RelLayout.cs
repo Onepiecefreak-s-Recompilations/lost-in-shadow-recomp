@@ -7,7 +7,7 @@ using Translator.Core.Parsing.Dol;
 
 namespace Translator.Core.Parsing.Rel;
 
-// Sections of the REL modules linked ahead of time by tools/rel-link.mjs (rel_layout.json + rel_image.bin): every
+// Sections of the REL modules linked ahead of time by RelLinker (rel_layout.json + rel_image.bin): every
 // module sits at a pinned base inside the recompilation's REL region with its relocations applied, so its sections
 // are translated like DOL sections. The runtime's OSLink HLE moves a module the game loads to the same base.
 public static class RelLayout

@@ -9,7 +9,9 @@
 # set; and once more on the cut-down toolkit as the release gate.
 #
 # The synthetic program (li r3,40; addi r3,r3,2; nop; blr) is the one Test-Recompilation.ps1 uses;
-# that test builds aurora from source with the maintainer toolchain, this one never does.
+# that test builds aurora from source with the maintainer toolchain, this one never does. A synthetic
+# REL module stands in for the disc's files/dll: the payload's translator links it (rel-link), as
+# LocalBuild.ps1 does, so the REL module table is compiled into the game data from what the build linked.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string]$PayloadRoot,
@@ -73,6 +75,9 @@ Write-BigEndian32 0x108 0x60000000 # nop
 Write-BigEndian32 0x10C 0x4E800020 # blr
 Write-BigEndian32 $dataOffset 0x12345678
 [IO.File]::WriteAllBytes((Join-Path $stage 'synthetic.dol'), $dol)
+
+$relModules = Join-Path $stage 'dll'
+New-LisSyntheticRel (Join-Path $relModules 'synthdll.rel')
 [IO.File]::WriteAllText((Join-Path $stage 'synthetic-functions.txt'), ('{0:X8} func_{0:X8}' -f $entry))
 $manifest = Join-Path $stage 'recomp.yml'
 [IO.File]::WriteAllText($manifest, @"
@@ -83,12 +88,13 @@ project:
   display_name: Payload Synthetic DOL
 memory:
   base: 0x80000000
-  size: 0x01800000
+  size: 0x01C00000
   sda_base: 0x80600000
   sda2_base: 0x80600000
 inputs:
   dol:
     path: synthetic.dol
+  rel_layout: generated/rel/rel_layout.json
 translation:
   entry_points: [$('0x{0:X8}' -f $entry)]
   function_map:
@@ -149,6 +155,9 @@ $oldPath = $env:PATH
 try {
     $env:PATH = Get-LisToolchainPath $toolkit
     $metadata = Join-Path $stage 'generated\base_translation_output.json'
+    $relRegion = Get-LisRelRegion
+    Invoke-Checked $translator @('rel-link', '--project', $manifest, '--dll-dir', $relModules,
+        '--region-base', $relRegion.Base, '--region-size', $relRegion.Size) 'Linking the synthetic REL module'
     Invoke-Checked $translator @('translate-recursive', ('0x{0:X8}' -f $entry), '--project', $manifest,
         '--output-metadata', $metadata, '--threads', "$Parallel") 'Translating the synthetic DOL'
     Invoke-Checked $translator @('generate-data-init', '--project', $manifest) 'Generating synthetic data initialization'

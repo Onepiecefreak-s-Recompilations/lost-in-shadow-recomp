@@ -255,7 +255,10 @@ internal sealed class ProductRepairService
         File.Exists(installation.GameExecutable) &&
         !installation.ProductUsesGameInputs(toolkitFingerprint, expectedDolSha256);
 
-    /// <summary>Copies the installed main.dol into the workspace the translator reads, after checking its identity.</summary>
+    /// <summary>
+    /// Copies the installed main.dol into the workspace the translator reads, after checking its identity, and the
+    /// disc's REL modules (files/dll/*.rel) into Assets\dll, which LocalBuild.ps1 links at their pinned bases.
+    /// </summary>
     /// <returns>The SHA-256 of the translated main.dol.</returns>
     private string RefreshTranslationAssets(string? expectedDolSha256, CancellationToken cancellationToken)
     {
@@ -283,7 +286,38 @@ internal sealed class ProductRepairService
         if (!File.Exists(workspaceInput) ||
             !InputValidation.Sha256File(workspaceInput).Equals(expectedDolSha256, StringComparison.OrdinalIgnoreCase))
             File.Copy(source, workspaceInput, overwrite: true);
+        RefreshRelModules(cancellationToken);
         return expectedDolSha256.ToLowerInvariant();
+    }
+
+    /// <summary>Mirrors the installed disc's files/dll/*.rel into the workspace's Assets\dll.</summary>
+    private void RefreshRelModules(CancellationToken cancellationToken)
+    {
+        var source = Path.Combine(_installation.GameDataDirectory, "files", "dll");
+        if (!Directory.Exists(source))
+            throw new InvalidDataException(
+                $"The installed {ProductNames.GameTitle} REL modules (files/dll) are missing. Run setup again with the disc image.");
+        var modules = Directory.GetFiles(source, "*.rel");
+        if (modules.Length == 0)
+            throw new InvalidDataException(
+                $"The installed {ProductNames.GameTitle} files/dll holds no REL modules. Run setup again with the disc image.");
+
+        var destination = Path.Combine(_installation.WorkspaceAssetsDirectory, "dll");
+        Directory.CreateDirectory(destination);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var module in modules)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var name = Path.GetFileName(module);
+            names.Add(name);
+            var target = Path.Combine(destination, name);
+            if (!File.Exists(target) || new FileInfo(target).Length != new FileInfo(module).Length ||
+                !InputValidation.Sha256File(target).Equals(InputValidation.Sha256File(module), StringComparison.OrdinalIgnoreCase))
+                File.Copy(module, target, overwrite: true);
+        }
+        foreach (var stale in Directory.GetFiles(destination))
+            if (!names.Contains(Path.GetFileName(stale)))
+                File.Delete(stale);
     }
 
     private static void PreserveProductConfig(string currentProduct, string preparedProduct)

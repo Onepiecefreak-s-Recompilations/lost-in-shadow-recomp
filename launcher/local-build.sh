@@ -275,6 +275,13 @@ if (( force_clean_build )); then
     rm -rf "$generated" "$build"
 fi
 
+# The game's REL modules, linked at their pinned bases into generated/rel (the project's inputs.rel_layout). Fast
+# and content-gated, so it runs every time; the translation identity below covers its output.
+rel_dir=$(lis_rel_directory "$assets") || fail "the game's REL modules are missing"
+log_step link-rel "Linking the user-owned REL modules"
+translator rel-link --dll-dir "$rel_dir" --region-base "$lis_rel_region_base" \
+    --region-size "$lis_rel_region_size" --out "$generated/rel"
+
 translator_identity_input=${translator_bin:-$(dirname "$translator_dll")}
 translation_fingerprint=$(lis_translation_identity "$workspace" "$translator_identity_input" "$script_dir/local-build.sh")
 reuse_translation=0

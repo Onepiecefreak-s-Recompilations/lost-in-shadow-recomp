@@ -1,7 +1,7 @@
 # Lost in Shadow Recomp: static recompilation pipeline (default project lis = Lost in Shadow, SDWP18).
 #   powershell -File tools/build.ps1 [-Stage all|map|rebind|translate|configure|compile] [-Jobs N] [-Project lis]
 # Stages (each one reruns the ones after it with -Stage all):
-#   map        REL modules linked at pinned bases (tools/rel-link.mjs -> generated/rel), then projects/<Project>/MAP.txt
+#   map        REL modules linked at pinned bases (Translator.Cli rel-link -> generated/rel), then projects/<Project>/MAP.txt
 #              from Ghidra names + Dolphin SDK signatures + the linked modules (tools/build-function-map.mjs)
 #   rebind     re-point the vendored runtime's HLE bindings at the project's addresses (tools/rebind-runtime.mjs)
 #   translate  translator: translate-recursive, generate-data-init, emit-build-shards -> generated/
@@ -57,7 +57,9 @@ foreach ($s in $run) {
     switch ($s) {
         'map' {
             # REL modules pinned in the REL region (runtime/include/guest_abi/rel_region.h): base 0x81800000, 4 MiB.
-            Invoke-Step 'rel-link' { node "$root/tools/rel-link.mjs" "$data/extract/DATA/files/dll" "$data/extract/DATA/sys/main.dol" 81800000 00400000 "$root/generated/rel" }
+            # The same translator command the installed setup runs (launcher/LocalBuild.ps1, local-build.sh).
+            if (-not (Test-Path $translator)) { Invoke-Step 'translator-build' { dotnet build "$root/translator/src/Translator.Cli/Translator.Cli.csproj" -c Release } }
+            Invoke-Step 'rel-link' { dotnet $translator rel-link --project $projectYml --dll-dir "$data/extract/DATA/files/dll" --region-base 0x81800000 --region-size 0x00400000 }
             Invoke-Step 'dsy-match' { node "$root/tools/dsy-match.mjs" "$data/extract/DATA/sys/main.dol" $dolphinDb "$proj/ghidra_functions.txt" "$proj/dsy_matches.txt" }
             Invoke-Step 'map' { node "$root/tools/build-function-map.mjs" "$data/extract/DATA/sys/main.dol" "$proj/ghidra_functions.txt" "$proj/dsy_matches.txt" "$proj/MAP.txt" "$proj/map_report.json" }
         }

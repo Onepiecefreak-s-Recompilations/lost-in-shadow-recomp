@@ -131,6 +131,10 @@ mkdir -p "$generated"
 # copy that names Assets/main.dol.
 project=$(lis_write_build_project "$workspace" "$source_project") || fail 'could not prepare the translation project'
 
+rel_dir=$(lis_rel_directory "$assets") || fail "the game's REL modules are missing"
+step link-rel 'Linking the user-owned REL modules'
+translator rel-link --dll-dir "$rel_dir" --region-base "$lis_rel_region_base" --region-size "$lis_rel_region_size" --out "$generated/rel"
+
 translation_provenance="$generated/translation-provenance.json"
 translation_fingerprint=$(lis_translation_identity "$workspace" "${translator_bin:-$(dirname "${translator_dll:-}")}" "$script_dir/local-build-macos.command")
 if [[ "$(lis_read_identity "$translation_provenance" TranslationFingerprint)" == "$translation_fingerprint" && -f "$metadata" && -f "$sources_bundle" ]]; then

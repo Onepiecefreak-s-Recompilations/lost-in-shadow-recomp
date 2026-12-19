@@ -3,8 +3,9 @@
 // The game's DLL loader (main.dol 80035950) reads dll/<name>.rel into a buffer from its general heap, allocates the
 // bss, calls OSLink(module, bss) at 800359d4, then calls module->prolog (header +0x34). The unloader (80035a70)
 // calls module->epilog (+0x38), OSUnlink(module) at 80035adc and frees both buffers. Where the buffer lands depends
-// on heap state, but translated code holds absolute addresses, so tools/rel-link.mjs links every module ahead of
-// time at a pinned base in the REL region (guest_abi/rel_region.h) and the translator translates it there.
+// on heap state, but translated code holds absolute addresses, so Translator.Cli rel-link links every module ahead of
+// time at a pinned base in the REL region (guest_abi/rel_region.h) and the translator translates it there. The module
+// table (hle/lis/rel_modules.h) is compiled per installation from that link, in runtime/game/rel_modules.cpp.
 //
 // These wrappers move each module there: OSLink copies the loaded image to the module's pinned base, zeroes its
 // pinned bss and runs the game's own OSLink (80126150) on that copy, so the SDK relocates it exactly as on hardware;
@@ -17,6 +18,7 @@
 #include "runtime_log.h"
 #include "guest_abi/cpu_context.h"
 #include "guest_abi/rel_region.h"
+#include "hle/lis/rel_modules.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -26,40 +28,19 @@
 
 namespace {
 
-struct RelModuleInfo {
-    const char* name;
-    uint32_t base;
-    uint32_t imageSize;
-    uint32_t bssBase;
-    uint32_t bssSize;
-    uint32_t prolog;
-    uint32_t epilog;
-    uint32_t textHash;   // FNV-1a of the code section as tools/rel-link.mjs linked it
-    uint32_t textStart;
-    uint32_t textSize;
-    uint8_t header[0x4C];
-};
-
-#include "../../../../generated/rel/rel_region.inc"
-
-constexpr RelModuleInfo kRelModules[] = {
-#include "../../../../generated/rel/rel_modules.inc"
-};
-
-static_assert(kRelLayoutRegionBase == GuestRegion::kRelRegionBase, "generated/rel was linked for another REL region");
-static_assert(kRelLayoutRegionSize == GuestRegion::kRelRegionSize, "generated/rel was linked for another REL region");
-static_assert(sizeof(kRelModules) / sizeof(kRelModules[0]) == kRelLayoutModuleCount, "rel_modules.inc is incomplete");
+using RelModuleInfo = LisRel::ModuleInfo;
 
 constexpr uint32_t kOSLink = 0x80126150u;     // OSLink(info, bss) = Link(info, bss, FALSE)
 constexpr uint32_t kOSUnlink = 0x801263A0u;   // OSUnlink(info)
-constexpr uint32_t kHeaderSize = 0x4C;        // REL v3 OSModuleHeader
+constexpr uint32_t kHeaderSize = LisRel::kHeaderSize;
 
 std::mutex g_relMutex;
 std::unordered_map<uint32_t, const RelModuleInfo*> g_linkedByGameBuffer;  // game buffer -> pinned module
 
 // The file's header, except the queue links (0x04..0x0B) that nothing writes before OSLink anyway.
 const RelModuleInfo* IdentifyModule(const uint8_t* header) {
-    for (const auto& m : kRelModules) {
+    for (uint32_t i = 0; i < LisRel::kModuleCount; ++i) {
+        const RelModuleInfo& m = LisRel::kModules[i];
         if (std::memcmp(header, m.header, 4) == 0 && std::memcmp(header + 0x0C, m.header + 0x0C, kHeaderSize - 0x0C) == 0) {
             return &m;
         }
@@ -85,7 +66,7 @@ extern "C" void OSLink_Rel_Wrapper(CpuContext* ctx)
     const uint8_t* header = Memory::GetPointer(gameBuffer, kHeaderSize);
     const RelModuleInfo* m = header ? IdentifyModule(header) : nullptr;
     if (!m) {
-        std::fprintf(stderr, "[lis] REL: OSLink(0x%08X, 0x%08X) of a module that tools/rel-link.mjs did not link; "
+        std::fprintf(stderr, "[lis] REL: OSLink(0x%08X, 0x%08X) of a module that rel-link did not link; "
                              "its code is not translated\n", gameBuffer, gameBss);
         GuestFunctions::NextTranslation(kOSLink)(ctx);
         return;

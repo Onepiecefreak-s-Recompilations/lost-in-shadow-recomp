@@ -6,7 +6,7 @@
 // It may also be a list of such ranges, [["8a", "8b"], ["8c", "8d"]], when other code (e.g. NW4R) sits between them;
 // fixed are boot symbols confirmed in that game's Ghidra project. The tool refuses to run without the file, so one
 // game's addresses never leak into another game's map.
-// Optional "rels": "<rel_layout.json>" (tools/rel-link.mjs output, path relative to the Recomp root) adds the REL
+// Optional "rels": "<rel_layout.json>" (Translator.Cli rel-link output, path relative to the Recomp root) adds the REL
 // modules linked at their pinned bases: their text sections join the code passes, their data sections the
 // data-pointer pass, and each module's prolog / epilog / unresolved entry is a fixed start.
 // Optional "exclude": { "8xxxxxxx": "evidence" } drops addresses that a seeding pass takes for an entry but that
@@ -38,12 +38,12 @@ for (let i = 0; i < 7; i++) {
   const off = dol.readUInt32BE(i * 4), addr = dol.readUInt32BE(0x48 + i * 4), size = dol.readUInt32BE(0x90 + i * 4);
   if (size) text.push({ off, addr, size });
 }
-// REL modules linked by tools/rel-link.mjs: extra sections read from the linked region image.
+// REL modules linked by Translator.Cli rel-link: extra sections read from the linked region image.
 const relTextSecs = [], relDataSecs = [], relEntries = [];
 if (cfg.rels) {
   const recompRoot = new URL('..', import.meta.url);
   const layoutPath = new URL(cfg.rels, recompRoot);
-  if (!fs.existsSync(layoutPath)) { console.error(`missing ${layoutPath.pathname} (run tools/rel-link.mjs)`); process.exit(2); }
+  if (!fs.existsSync(layoutPath)) { console.error(`missing ${layoutPath.pathname} (run tools/build.ps1 -Stage map)`); process.exit(2); }
   const layout = JSON.parse(fs.readFileSync(layoutPath, 'utf8'));
   const img = fs.readFileSync(new URL(layout.image, layoutPath));
   for (const sec of layout.sections) {

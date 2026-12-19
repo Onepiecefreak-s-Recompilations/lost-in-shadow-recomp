@@ -126,9 +126,35 @@ $emittedSteps = @([regex]::Matches($localBuild, "(?:-StepId|Write-LisBuildStep)\
     ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
 Compare-Set $knownSteps $emittedSteps 'BuildStepIds' 'the steps LocalBuild.ps1 emits'
 
+# --- The REL region Translator.Cli rel-link pins every module in. The runtime header owns it; the build
+# scripts pass it on the rel-link command line, and generated/rel/rel_region.inc carries it back to the
+# runtime, which static_asserts the two agree (so a wrong copy would fail every user's build).
+$relRegionHeader = Read-SourceFile (Join-Path $repoRoot 'runtime\include\guest_abi\rel_region.h') 'rel_region.h'
+$relBase = [Convert]::ToUInt32((Get-CapturedValue $relRegionHeader 'kRelRegionBase\s*=\s*0x([0-9A-Fa-f]+)u' 'kRelRegionBase'), 16)
+$relSize = [Convert]::ToUInt32((Get-CapturedValue $relRegionHeader 'kRelRegionSize\s*=\s*0x([0-9A-Fa-f]+)u' 'kRelRegionSize'), 16)
+$buildCache = Read-SourceFile (Join-Path $launcher 'build-cache.sh') 'build-cache.sh'
+$devBuild = Read-SourceFile (Join-Path $repoRoot 'tools\build.ps1') 'tools/build.ps1'
+$relRegion = Get-LisRelRegion
+foreach ($copy in @(
+    @('NativeBuildFlags.ps1 Get-LisRelRegion', $relRegion.Base, $relRegion.Size),
+    @('build-cache.sh', (Get-CapturedValue $buildCache 'lis_rel_region_base=(0x[0-9A-Fa-f]+)' 'lis_rel_region_base'),
+        (Get-CapturedValue $buildCache 'lis_rel_region_size=(0x[0-9A-Fa-f]+)' 'lis_rel_region_size')),
+    @('tools/build.ps1', (Get-CapturedValue $devBuild 'rel-link[^\n]*--region-base (0x[0-9A-Fa-f]+)' 'tools/build.ps1 --region-base'),
+        (Get-CapturedValue $devBuild 'rel-link[^\n]*--region-size (0x[0-9A-Fa-f]+)' 'tools/build.ps1 --region-size')))) {
+    if ([Convert]::ToUInt32($copy[1].Substring(2), 16) -ne $relBase -or [Convert]::ToUInt32($copy[2].Substring(2), 16) -ne $relSize) {
+        Add-Failure ("{0} pins the REL region {1}+{2}; rel_region.h has 0x{3:X8}+0x{4:X8}." -f $copy[0], $copy[1], $copy[2], $relBase, $relSize)
+    }
+}
+foreach ($script in @('local-build.sh', 'local-build-macos.command')) {
+    $text = Read-SourceFile (Join-Path $launcher $script) $script
+    if ($text -notmatch 'rel-link[^\n]*\$lis_rel_region_base' -or $text -notmatch '\$lis_rel_region_size') {
+        Add-Failure "$script does not link the REL modules with build-cache.sh's REL region."
+    }
+}
+
 if ($failures.Count -gt 0) {
     throw "Pinned facts disagree between their copies:`n  $($failures -join "`n  ")"
 }
 Write-Host ("Pinned-fact audit passed: games {0}, entry {1}; game id, dependency, runtime-asset, " -f
     ($releases.GameId -join ', '), $runtimeEntry) -NoNewline
-Write-Host 'build-step, and build-script parameter contracts all agree.'
+Write-Host 'build-step, REL-region, and build-script parameter contracts all agree.'

@@ -22,7 +22,8 @@ param(
 # the bundled toolchain. Run by the installed setup host (LocalBuildService.cs) against a
 # BuildWorkspace / Toolkit pair:
 #   BuildWorkspace\runtime, third_party\aurora, projects\lis\recomp.yml (inputs.dol.path =
-#   Assets/main.dol), Assets\main.dol, Dependencies\, LocalBuild.ps1, NativeBuildFlags.ps1
+#   Assets/main.dol), Assets\main.dol, Assets\dll\*.rel (the disc's files/dll), Dependencies\,
+#   LocalBuild.ps1, NativeBuildFlags.ps1
 #   Toolkit\Translator\Translator.Cli.exe, CMake\, Ninja\, llvm-mingw\, Redist\
 
 $ErrorActionPreference = 'Stop'
@@ -83,6 +84,7 @@ $cc = Join-Path $toolchainBin 'x86_64-w64-mingw32-clang.exe'
 $cxx = Join-Path $toolchainBin 'x86_64-w64-mingw32-clang++.exe'
 $windres = Join-Path $toolchainBin 'x86_64-w64-mingw32-windres.exe'
 $assets = Join-Path $Workspace 'Assets'
+$relModules = Join-Path $assets 'dll'
 $aurora = Join-Path $Workspace 'third_party\aurora'
 $generated = Join-Path $Workspace 'generated'
 $functions = Join-Path $generated 'functions'
@@ -100,6 +102,7 @@ foreach ($required in @(
     @((Join-Path $assets 'main.dol'), 'Extracted main.dol'),
     @((Join-Path $aurora 'CMakeLists.txt'), 'Aurora sources')
 )) { Assert-File $required[0] $required[1] }
+Assert-Directory $relModules 'REL modules of the installed disc (Assets\dll)'
 
 # Everything game-specific this script needs is read from the project file rather than restated
 # here: the translation entry point below and the pinned main.dol digest. The project is the one
@@ -153,13 +156,25 @@ try {
             if (Test-Path -LiteralPath $build) { Remove-Item -LiteralPath $build -Recurse -Force }
         }
 
+        # The game's REL modules, linked at their pinned bases into generated\rel (the project's
+        # inputs.rel_layout, which the translator reads). Content-gated and fast, so it runs every time;
+        # the translation provenance records what it produced.
+        $relRegion = Get-LisRelRegion
+        Invoke-Checked $translator @(
+            'rel-link', '--project', $project, '--dll-dir', $relModules,
+            '--region-base', $relRegion.Base, '--region-size', $relRegion.Size
+        ) 'Linking the user-owned REL modules' -StepId 'link-rel' -TimeoutSeconds $translatorTimeoutSeconds
+        $relLinkSha256 = (Get-LisFileSha256 (Join-Path $generated 'rel\rel_image.bin')) + ':' +
+            (Get-LisFileSha256 (Join-Path $generated 'rel\rel_layout.json'))
+
         # Reused only when its exact inputs match and its artifacts survived. Otherwise it
         # retranslates incrementally: content-addressed outputs plus --prune-stale mean Ninja only
         # recompiles shards whose bytes actually moved.
         $reuseTranslation = $false
         if (-not $ForceCleanBuild -and -not [string]::IsNullOrWhiteSpace($TranslationFingerprint) -and
             (Get-RecordedFingerprint $translationProvenance 'TranslationFingerprint') -eq $TranslationFingerprint -and
-            (Get-RecordedFingerprint $translationProvenance 'DolSha256') -eq $pins.DolSha256) {
+            (Get-RecordedFingerprint $translationProvenance 'DolSha256') -eq $pins.DolSha256 -and
+            (Get-RecordedFingerprint $translationProvenance 'RelLinkSha256') -eq $relLinkSha256) {
             $artifacts = @($metadata, $sourceBundle)
             $reuseTranslation = -not ($artifacts | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
         }
@@ -183,7 +198,8 @@ try {
                 -TimeoutSeconds $translatorTimeoutSeconds
 
             if (-not [string]::IsNullOrWhiteSpace($TranslationFingerprint)) {
-                [ordered]@{ SchemaVersion = 1; TranslationFingerprint = $TranslationFingerprint; DolSha256 = $pins.DolSha256 } |
+                [ordered]@{ SchemaVersion = 1; TranslationFingerprint = $TranslationFingerprint; DolSha256 = $pins.DolSha256
+                    RelLinkSha256 = $relLinkSha256 } |
                     ConvertTo-Json | Set-Content -LiteralPath $translationProvenance -Encoding UTF8
             }
         }

@@ -418,10 +418,11 @@ $manifest = [ordered]@{
 $manifest | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $payloadRoot 'payload-manifest.json') -Encoding UTF8
 
 Write-Host '[4/6] Enforcing the copyright and generated-code boundary...'
-# Both audits are PowerShell scripts that throw directly on failure (Test-PayloadBoundary.ps1
-# never invokes a native command at all, so it never touches $LASTEXITCODE); there is no exit
-# code to check here, and doing so risks reading a stale value from an unrelated earlier command.
-& (Join-Path $PSScriptRoot 'Test-PayloadBoundary.ps1') -PayloadRoot $payloadRoot
+# Both audits are PowerShell scripts that throw directly on failure (Test-PayloadBoundary.ps1 checks
+# llvm-nm's exit code itself); there is no exit code to check here, and doing so risks reading a
+# stale value from an unrelated earlier command.
+& (Join-Path $PSScriptRoot 'Test-PayloadBoundary.ps1') -PayloadRoot $payloadRoot `
+    -NmPath (Join-Path $portableTools 'llvm-mingw\bin\llvm-nm.exe')
 & (Join-Path $PSScriptRoot 'Test-NativeDependencies.ps1') -PayloadRoot $payloadRoot -SetupHost $setupHost `
     -LlvmReadobjPath (Join-Path $portableTools 'llvm-mingw\bin\llvm-readobj.exe')
 

@@ -14,6 +14,45 @@ function Assert-Directory([string]$Path, [string]$Description) {
     if (-not (Test-Path -LiteralPath $Path -PathType Container)) { throw "$Description is missing: $Path" }
 }
 
+function Get-LisRelRegion {
+    <#
+    The REL region every module of the game is pinned in by Translator.Cli rel-link:
+    runtime/include/guest_abi/rel_region.h. build-cache.sh and tools/build.ps1 repeat it;
+    Test-PinnedFacts.ps1 fails the release if any copy disagrees with the header.
+    #>
+    return [pscustomobject]@{ Base = '0x81800000'; Size = '0x00400000' }
+}
+
+function New-LisSyntheticRel([string]$Path) {
+    <#
+    Writes a minimal REL v3 module (the one translator/tests' RelLinkerTests builds) for the synthetic
+    builds (Test-PayloadBuild.ps1, Test-Recompilation.ps1), which have no disc: sections null / text 0x10
+    at 0x80 / data 4 at 0x90 / bss 0x10, a self import (REL24 + ADDR32) and a module-0 import
+    (ADDR16_HA + ADDR16_LO).
+    #>
+    $rel = [byte[]]::new(0xF8)
+    function Set-Rel32([int]$Offset, [uint32]$Value) {
+        $rel[$Offset] = [byte](($Value -shr 24) -band 255); $rel[$Offset + 1] = [byte](($Value -shr 16) -band 255)
+        $rel[$Offset + 2] = [byte](($Value -shr 8) -band 255); $rel[$Offset + 3] = [byte]($Value -band 255)
+    }
+    function Set-RelReloc([int]$Offset, [int]$Delta, [int]$Type, [int]$Section, [uint32]$Addend) {
+        $rel[$Offset] = [byte](($Delta -shr 8) -band 255); $rel[$Offset + 1] = [byte]($Delta -band 255)
+        $rel[$Offset + 2] = [byte]$Type; $rel[$Offset + 3] = [byte]$Section; Set-Rel32 ($Offset + 4) $Addend
+    }
+    Set-Rel32 0x00 1; Set-Rel32 0x0C 4; Set-Rel32 0x10 0x4C; Set-Rel32 0x1C 3; Set-Rel32 0x20 0x10
+    Set-Rel32 0x24 0xB0; Set-Rel32 0x28 0xA0; Set-Rel32 0x2C 0x10; $rel[0x30] = 1
+    Set-Rel32 0x40 32; Set-Rel32 0x44 32; Set-Rel32 0x48 0xA0
+    Set-Rel32 0x54 0x81; Set-Rel32 0x58 0x10; Set-Rel32 0x5C 0x90; Set-Rel32 0x60 4; Set-Rel32 0x68 0x10
+    Set-Rel32 0x80 0x48000001; Set-Rel32 0x84 0x3C600000; Set-Rel32 0x88 0x38630000; Set-Rel32 0x8C 0x4E800020
+    Set-Rel32 0xA0 1; Set-Rel32 0xA4 0xB0; Set-Rel32 0xA8 0; Set-Rel32 0xAC 0xD8
+    Set-RelReloc 0xB0 0 202 1 0; Set-RelReloc 0xB8 0 10 1 0xC; Set-RelReloc 0xC0 0 202 2 0
+    Set-RelReloc 0xC8 0 1 3 4; Set-RelReloc 0xD0 0 203 0 0
+    Set-RelReloc 0xD8 0 202 1 0; Set-RelReloc 0xE0 6 6 0 0x80128000L; Set-RelReloc 0xE8 4 4 0 0x80128000L
+    Set-RelReloc 0xF0 0 203 0 0
+    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($Path))) | Out-Null
+    [IO.File]::WriteAllBytes($Path, $rel)
+}
+
 function Get-LisFileSha256([string]$Path) {
     <#
     Lower-case SHA-256 of one file. -LiteralPath is required: Get-FileHash treats a positional

@@ -1,5 +1,6 @@
 # Build the real Windows runtime with translated, entirely synthetic PowerPC code.
-# No game dump, game symbol map, REL, mod download, or existing generated/ output is used.
+# No game dump, game symbol map, game REL, mod download, or existing generated/ output is used; a
+# synthetic REL module stands in for files/dll so the REL link and module table are built as in an install.
 [CmdletBinding()]
 param(
     [string]$PortableToolsDirectory = 'launcher/artifacts/portable-tools',
@@ -75,6 +76,8 @@ Write-BigEndian32 0x108 0x60000000 # nop
 Write-BigEndian32 0x10C 0x4E800020 # blr
 Write-BigEndian32 $dataOffset 0x12345678
 [IO.File]::WriteAllBytes((Join-Path $stage 'synthetic.dol'), $dol)
+$relModules = Join-Path $stage 'dll'
+New-LisSyntheticRel (Join-Path $relModules 'synthdll.rel')
 $entryPoints = '0x{0:X8}' -f $entry
 $functionMap = '{0:X8} func_{0:X8}' -f $entry
 [IO.File]::WriteAllText((Join-Path $stage 'synthetic-functions.txt'), $functionMap)
@@ -87,12 +90,13 @@ project:
   display_name: CI Synthetic DOL
 memory:
   base: 0x80000000
-  size: 0x01800000
+  size: 0x01C00000
   sda_base: 0x80600000
   sda2_base: 0x80600000
 inputs:
   dol:
     path: synthetic.dol
+  rel_layout: generated/rel/rel_layout.json
 translation:
   entry_points: [$entryPoints]
   function_map:
@@ -109,6 +113,9 @@ $translatorProject = Join-Path $repoRoot 'translator/src/Translator.Cli/Translat
 Invoke-Checked $dotnet @('build', $translatorProject, '-c', 'Release', '--disable-build-servers') 'Building the translator'
 $translator = Join-Path $repoRoot 'translator/src/Translator.Cli/bin/Release/net11.0/Translator.Cli.dll'
 $metadata = Join-Path $stage 'generated/base_translation_output.json'
+$relRegion = Get-LisRelRegion
+Invoke-Checked $dotnet @($translator, 'rel-link', '--project', $manifest, '--dll-dir', $relModules,
+    '--region-base', $relRegion.Base, '--region-size', $relRegion.Size) 'Linking the synthetic REL module'
 Invoke-Checked $dotnet @($translator, 'translate-recursive', '0x80001000', '--project', $manifest,
     '--output-metadata', $metadata, '--threads', "$Parallel") `
     'Translating the synthetic DOL'

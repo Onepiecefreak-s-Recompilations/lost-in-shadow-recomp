@@ -139,6 +139,7 @@ return command switch
     "translate-recursive" => RunTranslateRecursive(firstCommandArgument),
     "emit-build-shards" => RunEmitBuildShards(),
     "emit-native-index" => RunEmitNativeIndex(),
+    "rel-link" => RunRelLink(),
     _ => ShowHelp(command)
 };
 
@@ -198,6 +199,56 @@ int RunEmitBuildShards()
     catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException)
     {
         Console.Error.WriteLine($"emit-build-shards failed: {ex.Message}");
+        return 1;
+    }
+}
+
+int RunRelLink()
+{
+    // Links the disc's REL modules at their pinned bases (RelLinker). Needs no DOL: module 0 relocations carry
+    // absolute addends. The output directory defaults to the one the project's inputs.rel_layout names, so the
+    // translator later reads exactly what was written here.
+    var dllDir = optionValues.GetValueOrDefault("--dll-dir");
+    var baseText = optionValues.GetValueOrDefault("--region-base");
+    var sizeText = optionValues.GetValueOrDefault("--region-size");
+    var output = optionValues.GetValueOrDefault("--out")
+                 ?? (project?.Inputs.RelLayout is { } layoutPath ? Path.GetDirectoryName(layoutPath) : null);
+    if (string.IsNullOrWhiteSpace(dllDir) || string.IsNullOrWhiteSpace(baseText) ||
+        string.IsNullOrWhiteSpace(sizeText) || string.IsNullOrWhiteSpace(output))
+    {
+        Console.Error.WriteLine(
+            "[translator] rel-link needs --dll-dir, --region-base, --region-size and --out (or a --project with inputs.rel_layout).");
+        return 1;
+    }
+    if (!Directory.Exists(dllDir))
+    {
+        Console.Error.WriteLine($"[translator] rel-link: the REL directory {dllDir} does not exist.");
+        return 1;
+    }
+    try
+    {
+        var result = Translator.Core.Parsing.Rel.RelLinker.LinkDirectory(
+            dllDir, GuestTargetParser.ParseHexAddress(baseText), GuestTargetParser.ParseHexAddress(sizeText));
+        if (project?.Inputs.RelLayout is { } expectedLayout &&
+            !Path.GetFullPath(Path.Combine(output, Translator.Core.Parsing.Rel.RelLinker.LayoutFileName))
+                .Equals(Path.GetFullPath(expectedLayout), StringComparison.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine($"[translator] rel-link: --out {output} is not where the project reads inputs.rel_layout ({expectedLayout}).");
+            return 1;
+        }
+        var updated = 0;
+        if (FileOutput.WriteBytesIfChanged(Path.Combine(output, Translator.Core.Parsing.Rel.RelLinker.ImageFileName), result.Image)) updated++;
+        if (FileOutput.WriteTextIfChanged(Path.Combine(output, Translator.Core.Parsing.Rel.RelLinker.LayoutFileName), result.LayoutJson)) updated++;
+        if (FileOutput.WriteTextIfChanged(Path.Combine(output, Translator.Core.Parsing.Rel.RelLinker.ModulesIncludeFileName), result.ModulesInclude)) updated++;
+        if (FileOutput.WriteTextIfChanged(Path.Combine(output, Translator.Core.Parsing.Rel.RelLinker.RegionIncludeFileName), result.RegionInclude)) updated++;
+        Console.WriteLine(
+            $"[translator] rel-link: {result.ModuleCount} modules, {result.SectionCount} sections, region " +
+            $"0x{GuestTargetParser.ParseHexAddress(baseText):X8} used 0x{result.Used:X8}; {updated} of 4 files updated in {Path.GetFullPath(output)}");
+        return 0;
+    }
+    catch (Exception ex) when (ex is InvalidDataException or IOException or FormatException or ArgumentException or OverflowException)
+    {
+        Console.Error.WriteLine($"[translator] rel-link failed: {ex.Message}");
         return 1;
     }
 }
@@ -1986,7 +2037,8 @@ static string[] KnownCommands() => new[]
     "generate-data-init",
     "translate-recursive",
     "emit-build-shards",
-    "emit-native-index"
+    "emit-native-index",
+    "rel-link"
 };
 
 /// <summary>
@@ -2021,6 +2073,13 @@ static (string? Positional, CommandOption[] Options)? CommandSpec(string command
     {
         new("--native-source-dir", "path"),
         new("--out", "path", Required: true)
+    }),
+    "rel-link" => (null, new CommandOption[]
+    {
+        new("--dll-dir", "path", Required: true),
+        new("--region-base", "hex", Required: true),
+        new("--region-size", "hex", Required: true),
+        new("--out", "dir of inputs.rel_layout")
     }),
     _ => null
 };
@@ -2126,7 +2185,7 @@ DolFile LoadDol()
     var dol = DolFile.Load(inputs.Dol.Path);
     if (inputs.RelLayout is { } relLayout)
     {
-        // REL modules linked ahead of time (tools/rel-link.mjs) at pinned addresses: translated like DOL sections.
+        // REL modules linked ahead of time (rel-link) at pinned addresses: translated like DOL sections.
         dol = dol.WithExtraSections(Translator.Core.Parsing.Rel.RelLayout.LoadSections(relLayout, dol.Sections.Count));
     }
     return dol;

@@ -93,8 +93,10 @@ lis_native_index_identity() {
 lis_translation_identity() {
     local workspace=$1 translator=$2 script=$3
     {
-        printf 'lis-translation-v1\n'
+        printf 'lis-translation-v2\n'
         printf 'dol %s\n' "$(lis_digest_path "$workspace/Assets/main.dol")"
+        # The linked REL modules (rel-link runs before this identity is taken).
+        printf 'rel %s\n' "$(lis_digest_path "$workspace/generated/rel")"
         printf 'translator %s\n' "$(lis_digest_path "$translator")"
         printf 'script %s\n' "$(lis_digest_path "$script")"
         lis_digest_tree "$workspace" projects
@@ -159,6 +161,24 @@ lis_project_for_game() {
 # Prints the recomp.yml pinned to $2/main.dol after checking any extracted disc header against
 # it, like NativeBuildFlags.ps1's Resolve-LisProjectForAssets.
 # $1 = workspace, $2 = assets directory.
+# The REL region every module is pinned in: runtime/include/guest_abi/rel_region.h. LocalBuild.ps1 and
+# tools/build.ps1 repeat it; Test-PinnedFacts.ps1 fails the release if any copy disagrees with the header.
+lis_rel_region_base=0x81800000
+lis_rel_region_size=0x00400000
+
+# The directory of the game's REL modules (files/dll) the build links: Assets/dll where a setup copied them,
+# otherwise the extracted disc in Assets/DATA. $1 = Assets directory.
+lis_rel_directory() {
+    if [[ -d "$1/dll" ]]; then
+        printf '%s\n' "$1/dll"
+    elif [[ -d "$1/DATA/files/dll" ]]; then
+        printf '%s\n' "$1/DATA/files/dll"
+    else
+        printf 'The game has no REL modules: neither %s/dll nor %s/DATA/files/dll exists; extract the game again.\n' "$1" "$1" >&2
+        return 1
+    fi
+}
+
 lis_resolve_project() {
     local project dol_sha game_id disc_id
     dol_sha=$(lis_sha256 "$2/main.dol")

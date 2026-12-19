@@ -3,7 +3,7 @@
 #include <cstdint>
 
 // The recompilation's REL region: guest memory directly above the 24 MiB of MEM1 that the game is told about, where
-// tools/rel-link.mjs pins every REL module (build.ps1 -Stage map passes these values; generated/rel/rel_region.inc
+// Translator.Cli rel-link pins every REL module (build.ps1 -Stage map passes these values; generated/rel/rel_region.inc
 // repeats them and hle/lis/rel.cpp checks that both agree). The game never allocates here: the OSLink HLE copies a
 // module the game loaded into its pinned slot so the translated module code finds its data at the addresses it was
 // translated for.
