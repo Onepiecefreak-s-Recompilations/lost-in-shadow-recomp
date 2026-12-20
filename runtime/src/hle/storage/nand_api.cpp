@@ -428,8 +428,27 @@ extern "C" int32_t NANDMove_HLE(uint32_t srcPathPtr, uint32_t dstPathPtr) {
     if (!IsDirectory(dstDirectoryHost)) {
         return NAND_RESULT_NOEXISTS;
     }
+    // IOS FS rename replaces an existing destination of the same type (a file over a file, a directory over a
+    // directory) and refuses a file / directory mix, as Dolphin's IOS FS does. Games rely on the replacement:
+    // Lost in Shadow rewrites its save banner by NANDCreate("/tmp/banner.bin") + write + NANDMove onto the
+    // existing <home>/banner.bin whenever the banner built for the console language differs from the stored one
+    // (SaveCheck::NandStep 8007FFC0 / MoveToHomeDir 80080760), and only a result of 0 lets its boot save check go
+    // on (SaveCheck::ClassifyNandResult 80080E30: -6 sets no error flag, so the error dialog loop waits forever).
+    bool replacing = false;
     if (PathExists(dstHost)) {
-        return NAND_RESULT_EXISTS;
+        if (IsDirectory(srcHost) != IsDirectory(dstHost)) {
+            return NAND_RESULT_INVALID;
+        }
+        replacing = true;
+        if (IsDirectory(dstHost)) {
+            std::error_code rmEc;
+            std::filesystem::remove_all(dstHost, rmEc);
+            if (rmEc) {
+                LogNandError("NANDMove", "could not replace directory '%s': %s", HostPathText(dstHost).c_str(),
+                             rmEc.message().c_str());
+                return NAND_RESULT_UNKNOWN;
+            }
+        }
     }
 
     std::error_code ec;
@@ -503,8 +522,12 @@ extern "C" int32_t NANDMove_HLE(uint32_t srcPathPtr, uint32_t dstPathPtr) {
         } else {
             // link(2) and CreateHardLink do not replace an existing destination,
             // unlike rename(2) on POSIX. Both paths are already on the target
-            // filesystem, so the link is a no-replace publication operation.
-            std::filesystem::create_hard_link(tempHost, dstHost, publishEc);
+            // filesystem; a rename over an existing file replaces it (IOS semantics above).
+            if (replacing) {
+                std::filesystem::rename(tempHost, dstHost, publishEc);
+            } else {
+                std::filesystem::create_hard_link(tempHost, dstHost, publishEc);
+            }
         }
         if (publishEc) {
             LogNandError("NANDMove", "failed to publish cross-mount copy: %s",
