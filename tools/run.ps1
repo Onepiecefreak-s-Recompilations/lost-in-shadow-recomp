@@ -12,7 +12,8 @@ param(
     [string] $ShotAt = '',   # extra captures at these seconds, e.g. '10,14.5,20' -> build/logs/run_<sec>.png
     [string] $Exe = '',
     [string] $ConfigExtra = '',  # TOML appended to the generated Config.toml, e.g. "[video]`nshow_fps = false"
-    [switch] $FreshSave          # delete the game's save in the portable NAND before the run
+    [switch] $FreshSave,         # delete the game's save in the portable NAND before the run
+    [switch] $ShotOnRequest      # capture build/logs/run_<name>.png when LIS_INPUT_SCRIPT fires SHOT=<name>
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -74,6 +75,12 @@ $sw = [Diagnostics.Stopwatch]::StartNew()
 $startArgs = @{ FilePath = $Exe; WorkingDirectory = $native; PassThru = $true; NoNewWindow = $true
     RedirectStandardOutput = $out; RedirectStandardError = $err }
 if ($runArgs.Count) { $startArgs.ArgumentList = $runArgs }   # Windows PowerShell rejects an empty -ArgumentList
+$shotDir = Join-Path $logs 'shotreq'
+if ($ShotOnRequest) {
+    New-Item -ItemType Directory -Force $shotDir | Out-Null
+    Get-ChildItem $shotDir -File | Remove-Item -ErrorAction SilentlyContinue
+    $env:LIS_SHOT_DIR = $shotDir
+}
 $p = Start-Process @startArgs
 $shotPath = Join-Path $logs 'run.png'
 function Save-Shot([string] $path) {
@@ -102,6 +109,16 @@ public static class LisShot {
     $g.ReleaseHdc($dc); $g.Dispose()
     $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
     Write-Host "[lis-run] screenshot $path"
+}
+if ($ShotOnRequest) {
+    Get-ChildItem $logs -Filter 'run_*.png' | Remove-Item -ErrorAction SilentlyContinue
+    while (-not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt $Seconds) {
+        foreach ($req in @(Get-ChildItem $shotDir -File -ErrorAction SilentlyContinue)) {
+            Save-Shot (Join-Path $logs "run_$($req.Name).png")
+            Remove-Item $req.FullName -ErrorAction SilentlyContinue
+        }
+        Start-Sleep -Milliseconds 100
+    }
 }
 if ($ShotAt) {
     Get-ChildItem $logs -Filter 'run_*.png' | Remove-Item -ErrorAction SilentlyContinue
