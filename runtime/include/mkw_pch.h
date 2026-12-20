@@ -1,4 +1,4 @@
-// Precompiled header for Lost in Shadow Recomp
+// Precompiled header for A Shadow's Recompilation
 // This header is precompiled to speed up builds
 // All common headers used by generated functions should be included here
 

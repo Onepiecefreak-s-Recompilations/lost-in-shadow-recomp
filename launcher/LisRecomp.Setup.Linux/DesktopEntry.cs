@@ -16,7 +16,7 @@ internal static class DesktopEntry
         // macOS has no freedesktop menu; the installed .app bundle is the launchable entry itself.
         if (OperatingSystem.IsMacOS()) return;
         Directory.CreateDirectory(ApplicationsDirectory);
-        // The default install path contains spaces ("Lost in Shadow Recomp"), so Exec quotes it
+        // The default install path contains spaces ("A Shadows Recompilation"), so Exec quotes it
         // as the Desktop Entry spec requires; Path is a plain string value and needs no quoting.
         var contents =
             "[Desktop Entry]\n" +

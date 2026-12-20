@@ -7,8 +7,8 @@ namespace LisRecomp.Setup.Common;
 /// </summary>
 public static class ProductNames
 {
-    public const string DisplayName = "Lost in Shadow Recomp";
-    public const string FileSystemName = "Lost in Shadow Recomp";
+    public const string DisplayName = "A Shadow's Recompilation";
+    public const string FileSystemName = "A Shadows Recompilation";
 
     public const string TechnicalId = "lis-recomp";
 

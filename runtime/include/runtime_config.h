@@ -100,7 +100,7 @@ inline std::filesystem::path PathFromUtf8(std::string_view text) {
 
 inline constexpr const char* kConfigFileName = "Config.toml";
 // The per-user folder (non-portable mode) holding Config.toml, the managed NAND, Logs and Cache.
-inline constexpr const char* kApplicationDirectoryName = "Lost in Shadow Recomp";
+inline constexpr const char* kApplicationDirectoryName = "A Shadows Recompilation";
 
 // Portable layout. A directory holding kPortableMarkerFileName is a portable root; every piece of
 // runtime user state (Config.toml, NAND, Cache, Logs) lives in <root>/UserData instead of
@@ -271,7 +271,7 @@ inline void EnsureConfigFile() {
     }
 
     std::ostringstream output;
-    output << "# Lost in Shadow Recomp user configuration\n"
+    output << "# A Shadow's Recompilation user configuration\n"
               "# Set paths.dvd_root to an extracted Lost in Shadow (PAL SDWP18) DATA directory.\n\n"
               "[video]\n"
               "widescreen = true\n"

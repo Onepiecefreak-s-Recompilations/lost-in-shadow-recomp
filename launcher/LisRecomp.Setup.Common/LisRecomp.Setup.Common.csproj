@@ -5,8 +5,8 @@
     <Nullable>enable</Nullable>
     <RootNamespace>LisRecomp.Setup.Common</RootNamespace>
     <AssemblyName>LisRecomp.Setup.Common</AssemblyName>
-    <Authors>Lost in Shadow Recomp contributors</Authors>
-    <Product>Lost in Shadow Recomp</Product>
+    <Authors>A Shadow's Recompilation contributors</Authors>
+    <Product>A Shadow's Recompilation</Product>
     <Description>Shared logic (disc tool, runtime configuration, icon, SYSCONF, progress) used by the Windows and Linux/macOS setup hosts</Description>
     <DebugType>embedded</DebugType>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

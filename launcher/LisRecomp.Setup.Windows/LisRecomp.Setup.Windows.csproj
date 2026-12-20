@@ -7,9 +7,9 @@
     <AssemblyName>lis-recomp-setup</AssemblyName>
     <RootNamespace>LisRecomp.Setup.Windows</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Authors>Lost in Shadow Recomp contributors</Authors>
-    <Product>Lost in Shadow Recomp</Product>
-    <Description>Setup and launcher for Lost in Shadow Recomp</Description>
+    <Authors>A Shadow's Recompilation contributors</Authors>
+    <Product>A Shadow's Recompilation</Product>
+    <Description>Setup and launcher for A Shadow's Recompilation</Description>
     <DebugType>embedded</DebugType>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>

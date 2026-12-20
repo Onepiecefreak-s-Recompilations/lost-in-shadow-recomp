@@ -6,8 +6,8 @@
     <Nullable>enable</Nullable>
     <RootNamespace>LisRecomp.Setup.Common.Cli</RootNamespace>
     <AssemblyName>LisRecomp.Setup.Common.Cli</AssemblyName>
-    <Authors>Lost in Shadow Recomp contributors</Authors>
-    <Product>Lost in Shadow Recomp</Product>
+    <Authors>A Shadow's Recompilation contributors</Authors>
+    <Product>A Shadow's Recompilation</Product>
     <Description>Packaging-time helper: resolves (downloading if needed) the nodtool binary bundled by build-appimage.sh and Build-Installer.ps1</Description>
     <DebugType>embedded</DebugType>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

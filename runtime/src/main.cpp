@@ -444,7 +444,7 @@ void InitializeProcessTranscript(int argc, char** argv) {
 
     {
         std::lock_guard<std::mutex> lock(state.fileMutex);
-        state.file << "[runtime] Lost in Shadow Recomp "
+        state.file << "[runtime] A Shadow's Recompilation "
                    << (setupVersion.empty() ? "version unknown" : setupVersion) << "\n";
         state.file << "[runtime] process transcript started\n";
         state.file << "[runtime] pid=" << pid << "\n";
@@ -795,9 +795,11 @@ void ShowRuntimeFatalPopup(std::string_view category, std::string_view details) 
                 message.append("\n\n[Additional details were written to the crash log.]");
             }
         }
-        message.append("\n\nSee the Lost in Shadow Recomp Logs folder for the full diagnostic.");
+        // Name the real folder (kApplicationDirectoryName, or a portable UserData), not the display name.
+        message.append("\n\nThe full diagnostic is in this run's log folder:\n");
+        message.append(RuntimeConfigFile::PathToUtf8(GetRunLogDirectory()));
 #if defined(_WIN32)
-        ::MessageBoxA(nullptr, message.c_str(), "Lost in Shadow Recomp - Fatal Error",
+        ::MessageBoxA(nullptr, message.c_str(), "A Shadow's Recompilation - Fatal Error",
                       MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TASKMODAL);
 #else
         // The shipped product is Windows-first. Keep non-Windows builds safe

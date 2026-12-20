@@ -1,4 +1,4 @@
-// Builds the product icon of Lost in Shadow Recomp from the user's own disc dump.
+// Builds the product icon of A Shadow's Recompilation from the user's own disc dump.
 //   node tools/make-icon.mjs [--dvd <DATA root>] [--out <dir>] [--frame 0-4]
 // Source: files/data/saveicon.bin, the pack the game builds its Wii save banner from (game vault entities/disc-layout,
 // "Save data"). Pack: u32 count, u32 offsets[count]; each entry {u32 rawSize, u32 codec (7 = zlib), u32 rawSize,

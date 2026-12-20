@@ -1,5 +1,5 @@
 #!/bin/bash
-# Entry point of "Lost in Shadow Recomp Setup.app" (Contents/MacOS/LisRecompSetup
+# Entry point of "A Shadows Recompilation Setup.app" (Contents/MacOS/LisRecompSetup
 # opens it in Terminal). The app carries the setup as Resources/bundle.tar.xz, the same xz bundle that
 # follows setup-run-header.sh in lis-recomp-setup-macos.run: pkgbuild's own payload compression is
 # much weaker. It is unpacked once per version into the same Application Support folder the .run uses,
@@ -9,7 +9,7 @@ resources=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 version=$(<"$resources/bundle-version")
 [[ -n "$version" && "$version" != */* ]] || { printf 'lis-recomp-setup: the app bundle has no valid version\n' >&2; exit 1; }
 
-setup_root="$HOME/Library/Application Support/Lost in Shadow Recomp/Setup"
+setup_root="$HOME/Library/Application Support/A Shadows Recompilation/Setup"
 bundle="$setup_root/$version"
 if [[ ! -x "$bundle/lis-recomp-setup" || ! -x "$bundle/setup.command" ]]; then
     mkdir -p "$setup_root"

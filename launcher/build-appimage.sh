@@ -252,7 +252,7 @@ for argument in "$@"; do
     case "$argument" in --version|--help|-h) exec "$SETUP" "$@" ;; esac
 done
 # The runtime's own per-user directory (kApplicationDirectoryName); the setup keeps its state there.
-DATA="${XDG_DATA_HOME:-$HOME/.local/share}/Lost in Shadow Recomp"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/A Shadows Recompilation"
 CACHE="$DATA/workspace"
 mkdir -p "$CACHE"
 # The payload (toolchain, precompiled package, translator, nodtool, workspace sources) is unpacked once
@@ -294,7 +294,7 @@ echo "Writing desktop entry and icon..."
 cat > "$appdir/lis-recomp-setup.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
-Name=Lost in Shadow Recomp Setup
+Name=A Shadow's Recompilation Setup
 Comment=Build and launch Lost in Shadow natively from your own disc
 Exec=AppRun
 Icon=lis-recomp-setup

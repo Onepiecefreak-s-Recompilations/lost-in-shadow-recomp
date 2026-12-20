@@ -175,7 +175,7 @@ Bundled third-party components and their licenses are listed in [`THIRD-PARTY-NO
 
 ## License
 
-Lost in Shadow Recomp is free software: you can redistribute it and/or modify it under the terms of the
+A Shadow's Recompilation is free software: you can redistribute it and/or modify it under the terms of the
 [GNU General Public License, version 3](LICENSE) as published by the Free Software Foundation.
 
 It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of

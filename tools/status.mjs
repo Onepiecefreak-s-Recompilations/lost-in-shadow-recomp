@@ -1,4 +1,4 @@
-// Measures where Lost in Shadow Recomp stands (--project, default lis) and rewrites the metrics block in STATUS.md.
+// Measures where A Shadow's Recompilation stands (--project, default lis) and rewrites the metrics block in STATUS.md.
 //   node tools/status.mjs [--json] [--no-write]
 // Every number comes from a file the pipeline wrote, so two sessions reading this agree on the state.
 import fs from 'node:fs';

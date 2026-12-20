@@ -1,4 +1,4 @@
-# Lost in Shadow Recomp: translator
+# A Shadow's Recompilation: translator
 
 Based on the WiiCompiled translator (GPL-3.0); see `UPSTREAM.txt` and the repository [`LICENSE`](../LICENSE).
 

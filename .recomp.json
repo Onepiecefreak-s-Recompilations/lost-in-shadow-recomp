@@ -3,7 +3,7 @@
   "game": "Lost in Shadow",
   "system": "Wii",
   "type": "recomp",
-  "project": "Lost in Shadow Recomp",
+  "project": "A Shadow's Recompilation",
   "status": "in-development",
   "targets": ["Windows"],
   "approach": "Static recompilation of the PowerPC main.dol (and the game's REL modules) to C++ with a translator and an HLE runtime; no emulator, interpreter, or JIT at runtime.",

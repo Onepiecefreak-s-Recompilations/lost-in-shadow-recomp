@@ -56,7 +56,7 @@ foreach ($package in $packages) {
 }
 
 $license = @"
-Portable build tools bundled by Lost in Shadow Recomp
+Portable build tools bundled by A Shadow's Recompilation
 
 LLVM-MinGW 20260616 (LLVM/Clang/LLD, mingw-w64, libc++)
   https://github.com/mstorsjo/llvm-mingw

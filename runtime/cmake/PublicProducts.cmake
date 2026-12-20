@@ -1,4 +1,4 @@
-# Public Lost in Shadow Recomp product graph.
+# Public A Shadow's Recompilation product graph.
 #
 # The translator owns the translated build graph. Mario Kart's profile-neutral
 # functions are compiled once into lis_base_shared; only callers whose direct

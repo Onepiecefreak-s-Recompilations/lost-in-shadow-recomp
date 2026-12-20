@@ -1,4 +1,4 @@
-# Lost in Shadow Recomp: static recompilation pipeline (default project lis = Lost in Shadow, SDWP18).
+# A Shadow's Recompilation: static recompilation pipeline (default project lis = Lost in Shadow, SDWP18).
 #   powershell -File tools/build.ps1 [-Stage all|map|rebind|translate|configure|compile] [-Jobs N] [-Project lis]
 # Stages (each one reruns the ones after it with -Stage all):
 #   map        REL modules linked at pinned bases (Translator.Cli rel-link -> generated/rel), then projects/<Project>/MAP.txt

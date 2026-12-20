@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Lost in Shadow Recomp (based on WiiCompiled) is licensed under the GNU General Public License v3.0
+A Shadow's Recompilation (based on WiiCompiled) is licensed under the GNU General Public License v3.0
 (see [`LICENSE`](LICENSE)). It incorporates, links against, or redistributes the third-party
 components listed below. Each remains under its own license and copyright.
 

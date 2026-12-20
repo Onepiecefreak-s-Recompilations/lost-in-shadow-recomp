@@ -1,4 +1,4 @@
-# Lost in Shadow Recomp: status
+# A Shadow's Recompilation: status
 
 The hand-off between sessions. Read this first; update it last. One iteration of the loop is described in
 [LOOP.md](LOOP.md). Measured numbers live in the metrics block below (rewritten by `node programs/Recomp/tools/status.mjs`).

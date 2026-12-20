@@ -1,6 +1,6 @@
 # launcher: setup and launcher
 
-The setup program for **Lost in Shadow Recomp**. A player runs one file; it checks their own Lost in Shadow disc
+The setup program for **A Shadow's Recompilation**. A player runs one file; it checks their own Lost in Shadow disc
 image (PAL `SDWP18`, "A Shadow's Tale"), extracts it, translates and compiles the game on their machine with a bundled
 toolchain, installs it, and from then on launches it.
 
@@ -18,7 +18,7 @@ It comes from the WiiCompiled setup (see [Credits](#credits)), installs one prod
 
 **Windows.** Run `lis-recomp-setup.exe`. It asks for the disc image (file dialog; ISO, WBFS, RVZ, WIA, GCZ, CISO,
 GCM), copies the Wii `SYSCONF` from the Dolphin user folder if there is one (otherwise it lets you pick one or choose
-the game's language), confirms the install folder (`%LOCALAPPDATA%\Programs\Lost in Shadow Recomp`), installs, and
+the game's language), confirms the install folder (`%LOCALAPPDATA%\Programs\A Shadows Recompilation`), installs, and
 offers to start the game. It adds a desktop and Start menu shortcut and an Apps & features entry. Running the
 shortcut, or the installed `lis-recomp-setup.exe`, starts the game (its console window stays open while the game
 runs; closing it ends the game); if the installation needs a rebuild it says why and rebuilds first. Running a newer
@@ -111,7 +111,7 @@ decodes xz on its own (`XzDecoderStream.cs`), so players need nothing installed,
 finished exe and comparing it with the staged payload byte for byte (`--verify-payload`). Linux: `bash launcher/build-appimage.sh` (also needs `clang` and `zlib1g-dev` for Native AOT).
 The AppImage holds only the setup binary and `payload.tar.xz` (toolchain, precompiled package, translator, nodtool,
 workspace sources as one xz stream); AppRun unpacks it once per version with `lis-recomp-setup unpack-payload`
-into `~/.local/share/Lost in Shadow Recomp/workspace`.
+into `~/.local/share/A Shadows Recompilation/workspace`.
 macOS: `launcher/macos/build-setup-pkg.command` (see the script header for the inputs). The setup is packed once as
 an xz tar: the `.run` is `setup-run-header.sh` followed by it, and the `.pkg`'s app carries it as
 `Resources/bundle.tar.xz`, which `app-launch.command` unpacks on first start into the same

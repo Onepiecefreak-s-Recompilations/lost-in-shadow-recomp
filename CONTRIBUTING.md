@@ -1,4 +1,4 @@
-# Contributing to Lost in Shadow Recomp
+# Contributing to A Shadow's Recompilation
 
 Thanks for wanting to help. The project is early: the current milestone and blocker are in [STATUS.md](STATUS.md),
 and [LOOP.md](LOOP.md) describes how work is picked, proven and recorded.

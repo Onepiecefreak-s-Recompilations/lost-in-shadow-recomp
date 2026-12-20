@@ -8,7 +8,7 @@ usage() {
 Usage: publish-app.command --build-dir DIR --output-dir DIR [options]
 
 Copies the locally built game (lis-recomp) and its runtime assets into
-OUTPUT-DIR/Lost in Shadow Recomp.app. It bundles non-system
+OUTPUT-DIR/A Shadows Recompilation.app. It bundles non-system
 dylibs, rewrites their install names, and ad-hoc signs the result. This is
 suitable for local use; a release must replace ad-hoc signing with Developer ID
 signing and notarization.
@@ -22,8 +22,8 @@ EOF
 }
 
 exe_name=lis-recomp
-app_name="Lost in Shadow Recomp"
-display_name="Lost in Shadow Recomp"
+app_name="A Shadows Recompilation"
+display_name="A Shadow's Recompilation"
 build_dir=""; output_dir=""; architecture=$(uname -m); minimum_system_version=12.0; version=0.1.0; icon_png=""
 while (($#)); do
     case "$1" in

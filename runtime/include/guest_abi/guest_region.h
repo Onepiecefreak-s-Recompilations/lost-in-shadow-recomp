@@ -1,6 +1,6 @@
 #pragma once
 
-// Lost in Shadow Recomp is a single-region (PAL, SDWP18) build: a guest address is the address in main.dol.
+// A Shadow's Recompilation is a single-region (PAL, SDWP18) build: a guest address is the address in main.dol.
 //
 //   MKW_GADDR(801297E0 /*mkw:801A9E84*/)       guest function or data address used by HLE code
 //   MKW_GADDR_CT(801297E0 /*mkw:801A9E84*/)    same; spelled separately where a constant expression is needed

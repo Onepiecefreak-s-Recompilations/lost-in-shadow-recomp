@@ -36,7 +36,7 @@ if ($FreshSave) {
     $save = Join-Path $userData 'nand/title/00010000/53445750'
     if (Test-Path $save) { Remove-Item -Recurse -Force $save; Write-Host "[lis-run] removed the game's save ($save)" }
 }
-Set-Content -Encoding ascii (Join-Path $native 'portable.txt') 'Lost in Shadow Recomp portable root (tools/run.ps1)'
+Set-Content -Encoding ascii (Join-Path $native 'portable.txt') 'A Shadow''s Recompilation portable root (tools/run.ps1)'
 # The game's SC library runs translated and reads /shared2/sys/SYSCONF at boot (SCInit); its IPL.LNG picks the
 # game's language. Whether SDWP18 boots without it is not checked yet. Seed it from LIS_SYSCONF or the local
 # Dolphin NAND until the runtime can

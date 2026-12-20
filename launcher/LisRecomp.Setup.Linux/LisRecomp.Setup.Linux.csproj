@@ -6,9 +6,9 @@
     <Nullable>enable</Nullable>
     <AssemblyName>lis-recomp-setup</AssemblyName>
     <RootNamespace>LisRecomp.Setup.Linux</RootNamespace>
-    <Authors>Lost in Shadow Recomp contributors</Authors>
-    <Product>Lost in Shadow Recomp</Product>
-    <Description>Command-line installer and launcher for Lost in Shadow Recomp on Linux and macOS</Description>
+    <Authors>A Shadow's Recompilation contributors</Authors>
+    <Product>A Shadow's Recompilation</Product>
+    <Description>Command-line installer and launcher for A Shadow's Recompilation on Linux and macOS</Description>
     <DebugType>embedded</DebugType>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <InvariantGlobalization>true</InvariantGlobalization>

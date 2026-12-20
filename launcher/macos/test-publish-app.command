@@ -9,7 +9,7 @@ test_root=$(mktemp -d "$temp_root/lis-recomp-publish-test.XXXXXX")
 [[ "$test_root" == "$temp_root"/lis-recomp-publish-test.* ]] || exit 1
 trap 'rm -rf "$test_root"' EXIT
 
-app_name="Lost in Shadow Recomp"
+app_name="A Shadows Recompilation"
 build_dir="$test_root/build with spaces"
 output_dir="$test_root/output with spaces"
 mkdir -p "$build_dir/A/b" "$build_dir/A/c" "$output_dir"

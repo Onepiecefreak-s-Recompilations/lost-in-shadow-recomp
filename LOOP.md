@@ -1,4 +1,4 @@
-# Lost in Shadow Recomp: one loop iteration
+# A Shadow's Recompilation: one loop iteration
 
 The recompilation is driven by repeated iterations of this protocol, by the main session (`/loop` with this
 file as the prompt, or a Ralph loop) and by `lis-recomp` worker agents for scoped sub-tasks. Each iteration
@@ -19,7 +19,7 @@ In a Claude Code session in the workspace. Ghidra does not have to be running: w
 `.claude/ghidra-mcp/project.md` "Starting Ghidra" says, and imports a REL module only once an iteration needs its code.
 
 ```text
-/loop Run one iteration of programs/Recomp/LOOP.md for Lost in Shadow Recomp.
+/loop Run one iteration of programs/Recomp/LOOP.md for A Shadow's Recompilation.
 ```
 
 `/loop` without an interval lets each iteration pace the next one. A Ralph loop (`/ralph-loop`) with the same

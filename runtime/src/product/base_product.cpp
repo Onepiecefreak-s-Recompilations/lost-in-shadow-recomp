@@ -4,7 +4,7 @@ namespace RuntimeProduct {
 
 const Descriptor& Active() noexcept {
     static constexpr Descriptor descriptor{
-        "Lost in Shadow Recomp",
+        "A Shadow's Recompilation",
     };
     return descriptor;
 }

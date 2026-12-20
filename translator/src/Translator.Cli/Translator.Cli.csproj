@@ -10,8 +10,8 @@
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <TieredPGO>false</TieredPGO>
     <VersionPrefix>0.5.0</VersionPrefix>
-    <Company>Lost in Shadow Recomp</Company>
-    <Product>Lost in Shadow Recomp Translator</Product>
+    <Company>A Shadow's Recompilation</Company>
+    <Product>A Shadow's Recompilation Translator</Product>
   </PropertyGroup>
 
   <!-- Released as a Native AOT executable (dotnet publish -r <rid>); plain builds stay JIT.

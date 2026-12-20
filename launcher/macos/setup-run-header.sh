@@ -7,7 +7,7 @@ set -euo pipefail
 version='@VERSION@'
 if [[ $# -eq 1 && $1 == --version ]]; then printf '%s\n' "$version"; exit 0; fi
 
-setup_root="$HOME/Library/Application Support/Lost in Shadow Recomp/Setup"
+setup_root="$HOME/Library/Application Support/A Shadows Recompilation/Setup"
 bundle="$setup_root/$version"
 if [[ ! -x "$bundle/lis-recomp-setup" ]]; then
     mkdir -p "$setup_root"

@@ -18,7 +18,7 @@ param(
     [ValidateSet('v2', 'v3')] [string]$X86CpuProfile = 'v3'
 )
 
-# Translates the user's own main.dol and compiles Lost in Shadow Recomp with
+# Translates the user's own main.dol and compiles A Shadow's Recompilation with
 # the bundled toolchain. Run by the installed setup host (LocalBuildService.cs) against a
 # BuildWorkspace / Toolkit pair:
 #   BuildWorkspace\runtime, third_party\aurora, projects\lis\recomp.yml (inputs.dol.path =
@@ -283,7 +283,7 @@ try {
                 ConvertTo-Json | Set-Content -LiteralPath $toolchainProvenance -Encoding UTF8
         }
         Invoke-Checked $cmake @('--build', $build, '--target', $productTarget, '--parallel', $globalJobs) `
-            'Compiling Lost in Shadow Recomp locally' -StepId 'compile'
+            'Compiling A Shadow''s Recompilation locally' -StepId 'compile'
 
         # Hashed once here; the published product records the same digests.
         $dolSha = Get-LisFileSha256 (Join-Path $assets 'main.dol')
