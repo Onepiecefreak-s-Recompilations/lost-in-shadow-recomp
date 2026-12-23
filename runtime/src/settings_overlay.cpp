@@ -396,13 +396,15 @@ void DrawRumbleSettings() {
     }
 }
 
-// The game's control scheme is not mapped yet (STATUS.md, M6: a virtual Wii Remote fed by keyboard, mouse and
-// gamepad has to be written for this game). Real Wii Remotes paired over Bluetooth pass through.
+// The game reads one Wii Remote + Nunchuk (hle/lis/wiimote_lis.cpp). Keyboard and mouse and the first SDL gamepad
+// both drive it with a fixed layout, so there is nothing to assign or map per player. With real Wii Remotes switched
+// on, those drive the game instead.
 void DrawControllerSettings() {
     ImGui::Dummy(ImVec2(kControllerMenuWidth, 0.0f));
     PushMenuTextWrap();
-    ImGui::TextUnformatted("Keyboard, mouse and gamepad controls are not defined for this game yet. "
-                           "Wii Remotes paired over Bluetooth are listed below.");
+    ImGui::TextUnformatted("The game reads one Wii Remote with a Nunchuk. Keyboard and mouse and the first connected "
+                           "gamepad both drive it; the layout is fixed (see Controls in the README). While real "
+                           "Wii Remotes are switched on below, they drive the game instead.");
     ImGui::PopTextWrapPos();
     int gamepadCount = 0;
     SDL_JoystickID* gamepads = SDL_GetGamepads(&gamepadCount);

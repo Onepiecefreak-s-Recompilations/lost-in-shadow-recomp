@@ -15,10 +15,10 @@ A native PC build of **Lost in Shadow** (Wii; PAL "A Shadow's Tale" `SDWP18`, Am
 Japanese "Kage no Tou" `SDWJ18`), made with static recompilation: the game's PowerPC code is translated to C++ ahead of time and compiled into a normal executable.
 There is no emulator in the loop, no interpreter, no JIT and no PowerPC code at run time.
 
-> [!IMPORTANT]
-> **The project is in development and does not run the game yet.** The repository holds the translator, the runtime
-> and the build and setup tooling; the game-specific work (function map, SDK rebinding, REL modules, graphics, input,
-> saves, audio) is still ahead. [STATUS.md](STATUS.md) has the milestone table and the current blocker.
+> [!NOTE]
+> **The game runs.** Boot, menus, graphics, input, saves, audio and the opening movie work, and the first stage has been
+> compared with the original in Dolphin. **Nothing past the first stage has been tested yet**, so expect problems later
+> in the game and please report them. [STATUS.md](STATUS.md) has the milestone table and the open checks.
 
 > [!IMPORTANT]
 > There is no game code, no assets and no game data anywhere in this repository.
@@ -39,19 +39,43 @@ There is no emulator in the loop, no interpreter, no JIT and no PowerPC code at 
 - **A setup** (`launcher/`) that checks the user's disc, translates and compiles the game on the user's machine with a
   bundled toolchain, installs it and launches it.
 
-Lost in Shadow loads part of its code at run time from 34 REL modules (`files/dll/*.rel`). Supporting them, by
-translating the RELs ahead of time and linking them through an `OSLink` HLE, is a milestone of its own (M4 in
-[STATUS.md](STATUS.md)).
+Lost in Shadow loads part of its code at run time from 34 REL modules (`files/dll/*.rel`). They are linked and
+translated ahead of time together with `main.dol`, and the game's own loading is served by an `OSLink` HLE.
 
-**Controls** are to be defined. The game is played with a Wii Remote; how keyboard, mouse and gamepad map onto it is
-decided once the game's input path is known (M6). Real Wii Remotes paired over Bluetooth are passed through.
+The menus run at 60 FPS and the stages at 30 FPS, as on a console set to 60 Hz.
+
+**Controls: keyboard, mouse and gamepad.** A virtual Wii Remote + Nunchuk is driven from the keyboard and mouse, or
+from the first SDL gamepad. The layouts are fixed. The mouse is always the pointer. In the game:
+
+| Action | Keys |
+|---|---|
+| Walk (Nunchuk stick) | W A S D |
+| Jump (A; hold for the full jump) | Space, Enter |
+| Use / grab, sword attack (B) | Left mouse button, F |
+| Fairy search at the pointer (hold B) | Hold the left mouse button |
+| Drag a handle (hold B and move the pointer) | Drag with the left mouse button |
+| Second grab (Z) | Right mouse button, Left Ctrl |
+| Rotation device (D-pad left / right) | Q / E, arrow keys |
+| Advance a message | Space, Enter, left or right mouse button |
+| Pause menu (+) | Esc |
+| C / 1 / 2 / − | Left Shift / 1 / 2 / − |
+
+In menus: the mouse, W A S D, the arrow keys or the mouse wheel select, left mouse button, Enter or Space confirms,
+right mouse button, Esc or Backspace goes back. The game's button prompts show these keys
+instead of the Wii Remote buttons, with the letters of your keyboard layout (Z Q S D on AZERTY).
+
+Gamepad: left stick = Nunchuk stick, South = A, East = B, West = 1, North = 2, Start = +, Back = −, Guide = HOME,
+D-pad = D-pad, left trigger = Z, left shoulder = C. The pointer needs the mouse.
+
+Real Wii Remotes paired over Bluetooth can be switched on in the settings bar (F10); after a restart they drive
+the game instead.
 
 **Offline only.** The runtime has no network stack: no sockets, TLS or WiiConnect24 service.
 
 ## Requirements
 
-- Windows 10 (1903 or newer) or 11 x64; Linux x86_64 / aarch64; or macOS 12+ (arm64 / x86_64). The game itself is not
-  playable yet on any of them.
+- Windows 10 (1903 or newer) or 11 x64; Linux x86_64 / aarch64; or macOS 12+ (arm64 / x86_64). Development and
+  testing happen on Windows.
 - A clean, unmodified disc image of Lost in Shadow, dumped by you, as ISO, WBFS, CISO, GCZ, RVZ, WIA or NKit
   (`.nkit.iso`, `.nkit.gcz`). One of these releases; its `sys/main.dol` must have the SHA-256 shown, which
   `projects/<project>/recomp.yml` pins:
@@ -69,10 +93,22 @@ decided once the game's input path is known (M6). Real Wii Remotes paired over B
 > Nobody here will tell you where to get the game. Dumping your own disc is on you, and links to game files won't be
 > provided or tolerated.
 
+## Installing with the setup
+
+The setup in [`launcher/`](launcher/README.md) is the player-facing way in: one file per platform
+(`lis-recomp-setup.exe`, an AppImage, a macOS .pkg) that carries the translator and a portable compiler toolchain but no
+game code. Run it and pick your disc image in any of the formats above. It checks the image, extracts it, translates and
+compiles the game on your machine (a one-time wait), installs it with shortcuts and starts it. If you have a Wii
+`SYSCONF` (system settings) in a Dolphin user folder, setup copies it into the game's NAND; otherwise it asks for the
+language the game starts in. Started again (or from the shortcut) it launches the game, and a newer setup updates the
+installation in place.
+
+Build the Windows setup with `powershell -ExecutionPolicy Bypass -File launcher/Build-Installer.ps1`; see
+[`launcher/README.md`](launcher/README.md) for the command line and the other platforms.
+
 ## Building from source
 
-Owning the game is still required even if you compile everything yourself. Until milestone M2 the build stops at the
-translation or compile step; the steps below are the pipeline the project works towards.
+Owning the game is still required even if you compile everything yourself.
 
 On Windows you'll need: .NET 11 SDK, Node.js 20+, CMake 3.25+, Ninja and LLVM-MinGW clang
 (`winget install MartinStorsjo.LLVM-MinGW.UCRT`, or point `LIS_LLVM_MINGW` at its `bin` folder). On Linux and macOS,
@@ -80,15 +116,15 @@ On Windows you'll need: .NET 11 SDK, Node.js 20+, CMake 3.25+, Ninja and LLVM-Mi
 with the host's clang; see [`launcher/README.md`](launcher/README.md).
 
 1. Extract your disc into `data/extract/DATA` at the repository root (for example with
-   `wit extract <your image> data/extract`). `data/` is ignored by git; it can be a folder or a directory link.
+   `wit extract <your image> data/extract`); the American disc goes to `data/extract_us_rev1/DATA` and the Japanese one
+   to `data/extract_jp/DATA`, and every command below then takes `-Project lis-us-rev1` or `-Project lis-jp`. `data/` is ignored by git; it can be a folder or a directory link.
 2. Optional: point `LIS_SYSCONF` at a Wii `SYSCONF` from a Dolphin user folder (`Wii/shared2/sys/SYSCONF`), or place it
    at `data/dolphin-user/Wii/shared2/sys/SYSCONF`. The game takes its language from it.
-3. Build the function map and rebind the runtime (needs the project inputs of milestone M0: Dolphin's `totaldb.dsy`
-   at `data/totaldb.dsy` or `LIS_DOLPHIN_DSY`, and the Ghidra function list `projects/lis/ghidra_functions.txt`):
+3. Link the disc's REL modules and build the function map (needs Dolphin's `Sys/totaldb.dsy` at `data/totaldb.dsy` or
+   `LIS_DOLPHIN_DSY`):
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File tools/build.ps1 -Stage map
-   powershell -ExecutionPolicy Bypass -File tools/build.ps1 -Stage rebind
    ```
 
 4. Translate, configure and compile:
@@ -105,7 +141,8 @@ with the host's clang; see [`launcher/README.md`](launcher/README.md).
    powershell -ExecutionPolicy Bypass -File tools/run.ps1 -Seconds 60
    ```
 
-`tools/build.ps1` with no `-Stage` runs the whole chain `map` → `rebind` → `translate` → `configure` → `compile`.
+`tools/build.ps1` with no `-Stage` runs the whole chain. Its `rebind` stage re-points the runtime's SDK addresses and is
+only needed after changing `projects/lis/rebind_overrides.tsv` or the function map; the result is committed.
 Logs go to `build/logs/<stage>.log`; `node tools/status.mjs` summarises them.
 
 Environment variables: `LIS_LLVM_MINGW` (LLVM-MinGW `bin` folder), `LIS_DOLPHIN_DSY` (Dolphin signature database),
@@ -120,21 +157,21 @@ dotnet test translator/Translator.sln -c Release
 ```
 
 The player setup (`lis-recomp-setup.exe`, an AppImage, a macOS .pkg) is built from `launcher/`; see
-[`launcher/README.md`](launcher/README.md). It is not useful to players before the game runs.
+[`launcher/README.md`](launcher/README.md).
 
 ### Layout
 
 | Path | What |
 |---|---|
 | `translator/` | C# translator: DOL → IR/SSA → one C++ function per guest function |
-| `runtime/` | C++ runtime: HLE of the RVL SDK and IOS; game-specific HLE goes into `runtime/src/hle/lis/` |
+| `runtime/` | C++ runtime: HLE of the RVL SDK and IOS; game-specific HLE is in `runtime/src/hle/lis/` |
 | `third_party/aurora/` | aurora (GX/VI rendering and the window on WebGPU through Dawn, input and audio output through SDL3) |
 | `projects/lis/recomp.yml` | translator manifest: DOL hash, memory, SDA bases, entry, function map |
-| `projects/lis/` (M0) | function map inputs and outputs: `ghidra_functions.txt`, `dsy_matches.txt`, `map_config.json`, `MAP.txt`, `rebind_overrides.tsv`, `rebind_report.md` |
+| `projects/lis/` | function map inputs and outputs: `ghidra_functions.txt`, `dsy_matches.txt`, `map_config.json`, `MAP.txt`, `rebind_overrides.tsv`, `rebind_report.md` |
 | `projects/mkwii-reference/MAP.txt` | reference SDK symbol map, used only to rebind the runtime's SDK addresses |
 | `tools/` | build, run, map, rebind, binding check and status scripts (developer checkout) |
 | `launcher/` | the player setup and launcher: disc check, local build with a bundled toolchain, install, launch |
-| `docs/` | design notes ([reference-study.md](docs/reference-study.md)) |
+| `docs/` | design notes ([reference-study.md](docs/reference-study.md)), the PC controls ([pc-controls-proposal.md](docs/pc-controls-proposal.md)) and the README banner |
 | `data/` | your extracted disc and Dolphin's signature database; never committed |
 | `generated/`, `build/` | outputs, never committed: they contain translated game code |
 
@@ -144,7 +181,11 @@ The player setup (`lis-recomp-setup.exe`, an AppImage, a macOS .pkg) is built fr
 No. Everything is compiled to native code before you press play. At run time nothing emulates a Wii CPU or GPU.
 
 **Can I play it?**
-Not yet. See [STATUS.md](STATUS.md) for where the project stands.
+Yes, from the title screen into the game, with saving and loading. Only the first stage has been tested so far, so later
+stages may have problems. [STATUS.md](STATUS.md) lists what has been checked.
+
+**The game crashed or stopped with an error.**
+Errors are loud on purpose. Open an issue with the log from the user data folder (or `build/logs/run.log`) attached.
 
 **Do you provide the game or a prebuilt executable?**
 No. The translated code is derived from the game, so it is never committed or released. You build it from your own dump.
