@@ -1,6 +1,6 @@
 # Contributing to A Shadow's Recompilation
 
-Thanks for wanting to help. The project is early: the current milestone and blocker are in [STATUS.md](STATUS.md),
+Thanks for wanting to help. The game runs as intended throughout; the milestones are in [STATUS.md](STATUS.md),
 and [LOOP.md](LOOP.md) describes how work is picked, proven and recorded.
 
 ## The short version

@@ -7,7 +7,7 @@
   <img alt="Linux, x86_64 / aarch64" src="https://img.shields.io/badge/Linux-x86__64%20%2F%20aarch64-FCC624">
   <img alt="macOS 12+, arm64 / x86_64" src="https://img.shields.io/badge/macOS-12%2B%20%C2%B7%20arm64%20%2F%20x86__64-555555">
   <img alt="PowerPC static recompilation" src="https://img.shields.io/badge/PowerPC-static%20recompilation-FF9F0A">
-  <img alt="Status: in development" src="https://img.shields.io/badge/status-in%20development-E3B341">
+  <img alt="Status: complete" src="https://img.shields.io/badge/status-complete-2EA44F">
   <a href="LICENSE"><img alt="License: GPLv3" src="https://img.shields.io/badge/license-GPLv3-2EA44F?logo=gnu&amp;logoColor=white"></a>
 </p>
 
@@ -16,9 +16,8 @@ Japanese "Kage no Tou" `SDWJ18`), made with static recompilation: the game's Pow
 There is no emulator in the loop, no interpreter, no JIT and no PowerPC code at run time.
 
 > [!NOTE]
-> **The game runs.** Boot, menus, graphics, input, saves, audio and the opening movie work, and the first stage has been
-> compared with the original in Dolphin. **Nothing past the first stage has been tested yet**, so expect problems later
-> in the game and please report them. [STATUS.md](STATUS.md) has the milestone table and the open checks.
+> **The game runs as intended throughout.** Boot, menus, graphics, input, saves, audio, movies and the stages are all
+> done. [STATUS.md](STATUS.md) has the milestone table.
 
 > [!IMPORTANT]
 > There is no game code, no assets and no game data anywhere in this repository.
@@ -181,8 +180,7 @@ The player setup (`lis-recomp-setup.exe`, an AppImage, a macOS .pkg) is built fr
 No. Everything is compiled to native code before you press play. At run time nothing emulates a Wii CPU or GPU.
 
 **Can I play it?**
-Yes, from the title screen into the game, with saving and loading. Only the first stage has been tested so far, so later
-stages may have problems. [STATUS.md](STATUS.md) lists what has been checked.
+Yes. The game runs as intended throughout, with saving and loading.
 
 **The game crashed or stopped with an error.**
 Errors are loud on purpose. Open an issue with the log from the user data folder (or `build/logs/run.log`) attached.

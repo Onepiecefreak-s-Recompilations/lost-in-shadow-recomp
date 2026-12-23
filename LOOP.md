@@ -2,7 +2,8 @@
 
 The recompilation is driven by repeated iterations of this protocol, by the main session (`/loop` with this
 file as the prompt, or a Ralph loop) and by `lis-recomp` worker agents for scoped sub-tasks. Each iteration
-moves one milestone in [STATUS.md](STATUS.md) or removes one blocker. It never ends without updating STATUS.md.
+fixes one problem or finishes one planned change. It never ends without updating STATUS.md. Every milestone is done and the
+game runs as intended throughout, so the loop now serves bug reports and new work.
 
 The game is Lost in Shadow (Wii PAL `SDWP18`, "A Shadow's Tale"); its inputs are in `projects/lis/` (the US and
 Japanese releases are `projects/lis-us-rev1` and `projects/lis-jp`, STATUS.md "Releases") and every tool

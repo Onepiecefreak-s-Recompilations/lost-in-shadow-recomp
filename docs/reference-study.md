@@ -1,6 +1,8 @@
 # Reference recompilation projects: study and reuse decision
 
 Studied 2026-11-22 from shallow clones (read only, nothing of theirs was run except the translator we vendored).
+This is the study from before the port. Everything it lists as missing has been built since, and the game runs as intended
+throughout; the state is in [STATUS.md](../STATUS.md).
 This project is based on [WiiCompiled](https://github.com/patchzyy/wiicompiled) (GPL-3.0); below it is called "the base".
 
 | Project | Target | Lifter | Bridge layer | Graphics | Audio |
@@ -15,9 +17,9 @@ This project is based on [WiiCompiled](https://github.com/patchzyy/wiicompiled) 
 1. **The base translator is game-agnostic.** It is driven by a YAML manifest (DOL path + hash, memory, SDA bases, entry, function map). Its only MKWii dependency in the base path was a mod payload check in `Program.cs`, removed here. It lifts the Broadway instructions retail Wii code uses (whether it covers every instruction in SDWP18 is milestone M1), including paired singles with GQR propagation, `lwarx/stwcx.`, FPSCR ops and string ops. Indirect calls go through a hashed address registry, so **every indirect target must be a known function start**: the function map is the discovery oracle (no vtable scan in the base path).
 2. **The base runtime is reusable in design but bound to MKWii addresses.** Every HLE replacement and every SDK global it touches is a hard-coded MKWii PAL address. Two RVL SDK builds share function names but not addresses, so the port is a **rebinding** problem: MKWii symbol → RVL SDK name → SDWP18 address. `tools/rebind-runtime.mjs` does this from `projects/mkwii-reference/MAP.txt` and our `projects/lis/MAP.txt`.
 3. **aurora (the base's fork, vendored in `third_party/aurora`) is the graphics/input backend.** It does not provide threads, AX or NAND; the runtime supplies those (fibers for OSThread, AX mixer, NAND on a host directory).
-4. **Wii Remote input is the biggest gap.** The base passes real Wii Remotes through an emulated BT HCI controller; it has no virtual remote/Nunchuk/IR. Lost in Shadow is played with the Wii Remote (which extensions it reads, and whether through KPAD or WPAD directly, is still to be measured), so a virtual remote has to be written. aurora's own WPAD/KPAD emulation on SDL is a candidate if KPAD is HLE'd instead of running the game's BTE/WPAD stack.
+4. **Wii Remote input was the biggest gap** (closed: `runtime/src/hle/lis/wiimote_lis.cpp`). The base passes real Wii Remotes through an emulated BT HCI controller; it has no virtual remote/Nunchuk/IR. Lost in Shadow is played with the Wii Remote (which extensions it reads, and whether through KPAD or WPAD directly, is still to be measured), so a virtual remote has to be written. aurora's own WPAD/KPAD emulation on SDL is a candidate if KPAD is HLE'd instead of running the game's BTE/WPAD stack.
 5. **Disc access.** The runtime reads an extracted `DATA` tree (rebuilds the FST); aurora's nod reads ISO/RVZ. The project starts from `data/extract/DATA` and moves to direct ISO reading through nod later.
-6. **REL modules are new.** The translator and runtime handle one `main.dol` only (no REL path); Lost in Shadow loads code from 34 REL modules (`files/dll/*.rel`). They have to be translated ahead of time and linked through an `OSLink` HLE (STATUS.md M4).
+6. **REL modules were new** (done: `Translator.Cli rel-link`, `hle/lis/rel.cpp`). The base translator and runtime handle one `main.dol` only (no REL path); Lost in Shadow loads code from 34 REL modules (`files/dll/*.rel`). They have to be translated ahead of time and linked through an `OSLink` HLE (STATUS.md M4).
 
 ## Agent-loop practice taken from the Switch recomps
 

@@ -7,9 +7,8 @@ IR/SSA and type inference, and emits C++ that is compiled into a native executab
 a runtime in `runtime/`. Project-specific paths and addresses are supplied through a versioned
 YAML manifest, so the translator itself contains no game-specific data.
 
-The recompilation is static and covers one `main.dol` today. There is no mod or patch pipeline. Lost in
-Shadow also loads code from 34 REL modules (`files/dll/*.rel`); translating them is milestone M4 in
-[`STATUS.md`](../STATUS.md) and does not exist yet.
+The recompilation is static and covers `main.dol` and the game's 34 REL modules (`files/dll/*.rel`): `rel-link` links
+them at pinned bases, and their sections are translated together with the DOL's. There is no mod or patch pipeline.
 
 > Translating a DOL does not exempt you from owning the game it came from.
 
