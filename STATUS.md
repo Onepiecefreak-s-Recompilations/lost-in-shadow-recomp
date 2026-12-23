@@ -6,6 +6,25 @@ The hand-off between sessions. Read this first; update it last. One iteration of
 **The game runs as intended throughout (confirmed by the user, 2026-12-23).** Every milestone is done and nothing blocks. The
 scripted runs quoted below are measurements of single moments against retail Dolphin, not the limit of what works.
 
+**Ported from the One Piece Grand Adventure recompilation (2026-12-23).**
+- Shaders: Dawn's cache is written by one thread of its own, warmup runs on low-priority threads, and a built-in list of 268 shader
+  setups (`runtime/src/initial_pipelines.bin`) is compiled from the first start on. Extend it with played caches:
+  `node tools/make-pipeline-seed.mjs <pipeline_cache.db> ...`.
+- Frame interpolation takes extra pictures away after 6 late frames in a second. Two frames in one retrace no longer push every later
+  present time a period on.
+- Settings are written on a thread of their own and flushed at exit (`RuntimeConfigFile::FlushSettings`).
+- Graphics API: Automatic tries Vulkan, Direct3D 12, Direct3D 11; F10 > Graphics chooses one for the next start.
+- The Music / Sound Effects / UI / Voices sliders work: `music_attenuation.cpp` scales the volume of the game's nw4r sound players,
+  sorted by their names in the BRSAR on the disc; addresses and layouts per release in `hle/lis/sound_players.h`. Movies follow
+  Master only. Muting the music while other media plays is still not ported.
+- The AI DMA callback runs like an interrupt handler (interrupts off, the interrupted thread's state restored).
+- Freeze log: `[lis] hitch` for every present over 100 ms (`hle/lis/hitch_watch.cpp`, `LIS_HLE_HITCH=0` turns it off,
+  `LIS_TEST_HITCH=<ms>` makes one).
+- Uninstall keeps the settings and the NAND when they lie inside the install folder.
+- New here: files the game writes to the NAND's `/tmp` are not forced onto the disk until `NANDMove` takes them out of it, and
+  `tools/release-port.mjs` reads `address_overrides.tsv` with Windows line endings (it silently ignored every row).
+- Not ported yet: OPGA's controls page, button icons and controller files.
+
 **Baseline (2026-12-14, version 0.1.0; history).** The recompilation targets Lost in Shadow (PAL `SDWP18`, "A Shadow's
 Tale", project `projects/lis/`). The repository was set up from a finished WiiCompiled-based recompilation of another
 Wii game (README.md, Credits): translator, RVL SDK / IOS HLE runtime, aurora fork, setup (`LisRecomp.Setup.*`), CMake
