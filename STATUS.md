@@ -10,6 +10,13 @@ target `lis_recomp` → `lis-recomp.exe`. Everything specific to the other game 
 registrations were reset to their upstream MKWii addresses (every site is `LIS_UNBOUND` / `LIS_TODO` until the M0
 rebind), and values not measured on SDWP18 yet are marked `LIS_TODO`. Nothing has been translated or run yet.
 
+**Fixes and tools shared between the recompilations (2026-12-23).** The `GXSetDrawDone` HLE yields once per frame to ready threads of
+the same priority (`LIS_HLE_FRAME_YIELD=0` turns it off). The DVD poll wrappers restore r3 / lr after a delivered callback, so
+`DVDGetCommandBlockStatus` asks about the caller's block again. A joined texture copy reads back as the game's own copy (aurora
+readback test green). New: `LIS_TRACE_NATIVE=1` (hottest native call sites per second), `LIS_TRACE_TEX=1` lines for texture
+copies, `tools/dol-match.mjs`; `tools/build-function-map.mjs` also finds runs of `li; b` thunks (none in SDWP18) and is now the
+same file in all Wii recompilations. `AIStopDMA` was not ported: SDWP18 does not contain it.
+
 <!-- metrics:begin (tools/status.mjs) -->
 ```json
 {

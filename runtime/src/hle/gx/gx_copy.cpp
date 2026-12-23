@@ -3,6 +3,8 @@
 
 #include "settings_overlay.h"
 
+#include <cstdlib>
+#include <set>
 #include <dolphin/gx/GXAurora.h>
 
 #include <algorithm>
@@ -96,13 +98,28 @@ void InvalidateEfbCopyDestinationsForRange(uint32_t addr, uint32_t size, int kee
                 ++it;
                 continue;
             }
+            static const bool traceTex = std::getenv("LIS_TRACE_TEX") != nullptr;
             if (keepCopiesOfFrame >= 0) {
                 const auto frameIt = g_efbCopyFrame.find(it->first);
                 if (frameIt != g_efbCopyFrame.end() && frameIt->second == keepCopiesOfFrame) {
+                    // LIS_TRACE_TEX=1: count the copies a worker-time frame check would have retired.
+                    if (traceTex && keepCopiesOfFrame != g_gxFrameCount) {
+                        static uint32_t saved = 0;
+                        ++saved;
+                        if ((saved & (saved - 1)) == 0) {
+                            RT_LOGF(RT_TAG_GX, "tex-keep-late da=0x%08X copyFrame=%d workerFrame=%d saved=%u\n",
+                                    it->first, keepCopiesOfFrame, g_gxFrameCount, saved);
+                        }
+                    }
                     // Cache maintenance over a copy made this frame: no CPU bytes changed, keep the GPU copy.
                     ++it;
                     continue;
                 }
+            }
+            if (traceTex) {
+                const auto frameIt = g_efbCopyFrame.find(it->first);
+                RT_LOGF(RT_TAG_GX, "tex-retire da=0x%08X copyFrame=%d keepFrame=%d now=%d\n", it->first,
+                        frameIt != g_efbCopyFrame.end() ? frameIt->second : -1, keepCopiesOfFrame, g_gxFrameCount);
             }
             retired.push_back(it->first);
             g_efbCopyFrame.erase(it->first);
@@ -200,6 +217,19 @@ PPC_NATIVE_OVERRIDE_VOID(801431A0 /*mkw:8016FC38*/, GX__CopyDisp_8016fc38, (uint
 
 
 extern "C" void GX__CopyTex_8016fd74(uint32_t da, uint32_t c) {
+    // LIS_TRACE_TEX=1: one line per distinct copy destination (pairs with the tex-load lines of gx_texture.cpp).
+    static const bool traceTex = std::getenv("LIS_TRACE_TEX") != nullptr;
+    if (traceTex) {
+        static std::mutex m;
+        static std::set<uint32_t> seen;
+        std::lock_guard<std::mutex> g(m);
+        if (seen.insert(da).second) {
+            auto* cpu = TryGetCpuContext();
+            RT_LOGF(RT_TAG_GX, "tex-copy da=0x%08X src=%u,%u %ux%u dst=%ux%u fmt=0x%X mip=%u clear=%u lr=0x%08X\n", da,
+                    g_texCopyState.srcLeft, g_texCopyState.srcTop, g_texCopyState.srcWidth, g_texCopyState.srcHeight,
+                    g_texCopyState.dstWidth, g_texCopyState.dstHeight, g_texCopyState.dstFormat, 0u, c, cpu ? cpu->lr : 0u);
+        }
+    }
     // Begin the frame before going inline so a deferred begin reaches the worker first.
     EnsureAuroraFrameActive();
     GX_SYNC_INLINE();

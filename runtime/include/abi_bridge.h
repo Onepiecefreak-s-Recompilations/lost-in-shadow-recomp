@@ -109,9 +109,15 @@ public:
     }
 };
 
+// Diagnostics (runtime/src/hle/lis/native_trace.cpp): with LIS_TRACE_NATIVE=1 every native call is counted by its guest
+// call site (LR) and the hottest sites are printed once per second.
+extern "C" bool g_lisTraceNative;
+extern "C" void LisNativeHit(uint32_t lr);
+
 template <auto Target>
 struct AbiRawCpuThunk {
     static void Invoke(CpuContext* cpu) {
+        if (g_lisTraceNative) LisNativeHit(cpu->lr);
         if constexpr (std::is_invocable_v<decltype(Target), CpuContext*>) {
             (void)Target(cpu);
         } else {

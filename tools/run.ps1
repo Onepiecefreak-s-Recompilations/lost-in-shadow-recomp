@@ -128,7 +128,8 @@ if ($ShotOnRequest) {
         Start-Sleep -Milliseconds 100
     }
 }
-if ($ShotAt) {
+if ($ShotAt -and $ShotOnRequest) { Write-Warning '-ShotAt is ignored with -ShotOnRequest: use SHOT=<name> events' }
+elseif ($ShotAt) {
     Get-ChildItem $logs -Filter 'run_*.png' | Remove-Item -ErrorAction SilentlyContinue
     $inv = [Globalization.CultureInfo]::InvariantCulture
     foreach ($t in ($ShotAt -split ',' | ForEach-Object { [double]::Parse($_.Trim(), $inv) } | Sort-Object)) {

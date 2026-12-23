@@ -28,7 +28,7 @@ const [dolPath, ghidraPath, dsyPath, outPath, reportPath] = process.argv.slice(2
 const cfgPath = outPath.replace(/[^/\\]+$/, 'map_config.json');
 if (!fs.existsSync(cfgPath)) { console.error(`missing ${cfgPath} (title, sdkRange, fixed)`); process.exit(2); }
 const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-const SDK_RANGES = (Array.isArray(cfg.sdkRange?.[0]) ? cfg.sdkRange : [cfg.sdkRange ?? []]).map(r => [parseInt(r?.[0], 16), parseInt(r?.[1], 16)]);
+const SDK_RANGES = (cfg.sdkRanges ?? (Array.isArray(cfg.sdkRange?.[0]) ? cfg.sdkRange : [cfg.sdkRange ?? []])).map(r => [parseInt(r?.[0], 16), parseInt(r?.[1], 16)]);
 if (!SDK_RANGES.length || !SDK_RANGES.every(([lo, hi]) => lo < hi)) { console.error(`bad sdkRange in ${cfgPath}`); process.exit(2); }
 const inSdk = a => SDK_RANGES.some(([lo, hi]) => a >= lo && a < hi);
 
@@ -98,7 +98,7 @@ for (const { a, name } of relEntries) put(a, name, 'rel-entry', true);
 // 2b. manual SDK names (sdk_names.tsv next to the output map): ADDR<TAB>Name<TAB>evidence
 const manualPath = outPath.replace(/[^/\\]+$/, 'sdk_names.tsv');
 if (fs.existsSync(manualPath)) {
-  for (const line of fs.readFileSync(manualPath, 'utf8').split('\n')) {
+  for (const line of fs.readFileSync(manualPath, 'utf8').split(/\r?\n/)) {
     if (!line.trim() || line.startsWith('#')) continue;
     const [a, n] = line.split('\t'); if (!/^[0-9a-fA-F]{8}$/.test(a) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(n ?? '')) continue;
     const addr = parseInt(a, 16); if (names.get(addr)?.src === 'pattern') continue;
@@ -114,7 +114,7 @@ let sdkNamed = 0, sdkAmbiguousNames = 0;
 const ident = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const manualNames = new Set([...names.values()].filter(v => v.src === 'manual').map(v => v.name));
 const dsyCandidates = [];
-for (const line of fs.readFileSync(dsyPath, 'utf8').split('\n')) {
+for (const line of fs.readFileSync(dsyPath, 'utf8').split(/\r?\n/)) {
   const m = line.match(/^([0-9a-f]{8}) (.*?) ; ghidra=/); if (!m) continue;
   const a = parseInt(m[1], 16); if (!inSdk(a)) continue;
   if (m[2].includes('|')) continue;
@@ -134,7 +134,7 @@ for (const { a, nm } of dsyCandidates) {
 
 // 4. Ghidra names
 const seenGhidra = new Set();
-for (const line of fs.readFileSync(ghidraPath, 'utf8').split('\n')) {
+for (const line of fs.readFileSync(ghidraPath, 'utf8').split(/\r?\n/)) {
   const m = line.match(/^([0-9a-f]{8}) (.+)$/); if (!m) continue;
   const a = parseInt(m[1], 16); starts.add(a);
   if (/^(FUN_|thunk_FUN_)/.test(m[2]) || names.has(a)) continue;
@@ -176,7 +176,7 @@ const looksLikeEntry = a => {
 // `cmplwi rN,K` just before (K+1 entries). Words of these tables are case labels inside one function, never
 // function entries, so the data-pointer pass skips them (a vtable-looking run of case labels, or case 0 right
 // after the bctr, would otherwise become a start).
-const ghidraStarts = fs.readFileSync(ghidraPath, 'utf8').split('\n').map(l => l.match(/^([0-9a-f]{8}) /)).filter(Boolean).map(m => parseInt(m[1], 16)).sort((x, y) => x - y);
+const ghidraStarts = fs.readFileSync(ghidraPath, 'utf8').split(/\r?\n/).map(l => l.match(/^([0-9a-f]{8}) /)).filter(Boolean).map(m => parseInt(m[1], 16)).sort((x, y) => x - y);
 const ghidraOwner = a => { let lo = 0, hi = ghidraStarts.length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (ghidraStarts[m] <= a) { r = ghidraStarts[m]; lo = m + 1; } else hi = m - 1; } return r; };
 const switchWords = new Set();
 // Destination register of an integer instruction, or -1 when it writes none we track.
@@ -327,6 +327,26 @@ if (codeSeeds.length === codeBefore) break;
 for (const a of new Set(codeSeeds)) put(a, '0x' + a.toString(16).padStart(8, '0'), 'code-constant');
 for (const a of new Set(codeSeeds)) names.delete(a);
 
+// 6b. Thunk runs: a known start that is a two-instruction thunk (`li`/`addi rD,rA,imm` then an unconditional `b`
+//    that leaves it) is often the first of a back-to-back table of such thunks entered through a computed pointer
+//    (base + 8 * n), so only the first one is referenced statically. OPUA 800a2c60..800a2ca8: ten `li r5,N; b
+//    800a2b90` entries, called at 801ffa90 through ctr (800a2c68 crashed as missing_target). Every following pair of
+//    the same shape becomes a start too.
+const isThunkAt = a => {
+  const w0 = rd(a), w1 = rd(a + 4);
+  if (w0 === null || w1 === null) return false;
+  if ((w0 >>> 26) !== 14) return false;                          // addi / li
+  if ((w1 & 0xFC000003) !== 0x48000000) return false;            // b (no link, relative)
+  const target = (a + 4 + (((w1 & 0x03FFFFFC) ^ 0x02000000) - 0x02000000)) >>> 0;
+  return target < a || target >= a + 8;
+};
+const thunkSeeds = [];
+for (const s0 of [...starts].sort((x, y) => x - y)) {
+  if (!isThunkAt(s0)) continue;
+  for (let a = s0 + 8; isThunkAt(a) && !starts.has(a); a += 8) thunkSeeds.push(a);
+}
+for (const a of thunkSeeds) { starts.add(a); }
+
 const excluded = [];
 for (const [a, why] of Object.entries(cfg.exclude ?? {})) {
   const v = parseInt(a, 16);
@@ -339,6 +359,6 @@ const out = [`# ${cfg.title} main.dol function map. Generated by tools/build-fun
 for (const a of sorted) { const h = a.toString(16).padStart(8, '0'); const n = names.get(a); out.push(`${h} ${n ? n.name : '0x' + h}`); }
 fs.writeFileSync(outPath, out.join('\n') + '\n');
 const bySrc = {}; for (const v of names.values()) bySrc[v.src] = (bySrc[v.src] || 0) + 1;
-const report = { sdkRange: cfg.sdkRange, starts: sorted.length, named: names.size, bySrc, sdkNamed, sdkAmbiguousNames, dataPointerSeeds: new Set(dataSeeds).size, codeConstantSeeds: new Set(codeSeeds).size, switchTableWords: switchWords.size, excluded, families: famFound };
+const report = { sdkRange: cfg.sdkRanges ?? cfg.sdkRange, starts: sorted.length, thunkRunSeeds: thunkSeeds.length, named: names.size, bySrc, sdkNamed, sdkAmbiguousNames, dataPointerSeeds: new Set(dataSeeds).size, codeConstantSeeds: new Set(codeSeeds).size, switchTableWords: switchWords.size, excluded, families: famFound };
 if (reportPath) fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report));
