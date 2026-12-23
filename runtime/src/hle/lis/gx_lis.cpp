@@ -9,7 +9,10 @@
 // what the interrupt would, synchronously.
 #include "../gx/gx_internal.h"
 
+#include <cstdlib>
+
 extern "C" void GX__FinishInterruptHandler_8016ed94();
+extern "C" void OS_HLE_YieldToReadyPeers(CpuContext* ctx);
 
 namespace {
 const uint32_t kGxDrawDoneCallbackAddr = MKW_GADDR(8061AE24);
@@ -25,5 +28,9 @@ extern "C" void GXSetDrawDone_LiS(CpuContext* ctx) {
     if (callback != 0) {
         InvokeIndirectCpu(callback, ctx);
     }
+    // Once-per-frame preemption point (OS_HLE_YieldToReadyPeers): gives ready threads of the same priority the turn the
+    // console's sound-thread interrupts would. LIS_HLE_FRAME_YIELD=0 turns it off.
+    static const bool frameYield = [] { const char* e = std::getenv("LIS_HLE_FRAME_YIELD"); return !(e && e[0] == '0'); }();
+    if (frameYield) OS_HLE_YieldToReadyPeers(ctx);
 }
 PPC_NATIVE_OVERRIDE_VOID(80141D20, GXSetDrawDone_LiS, (CpuContext* ctx), (ctx));

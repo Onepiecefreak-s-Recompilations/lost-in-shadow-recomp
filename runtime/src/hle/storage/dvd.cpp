@@ -246,6 +246,7 @@ extern "C" void DVD_HLE_DrainCompletions() {
     static bool s_draining = false;
     if (s_draining) return;
     s_draining = true;
+    const struct Reset { bool& flag; ~Reset() { flag = false; } } reset{s_draining};  // also when a callback throws
     size_t remaining = 0;
     {
         std::lock_guard<std::mutex> lock(g_pendingDvdMutex);
@@ -268,7 +269,6 @@ extern "C" void DVD_HLE_DrainCompletions() {
         }
         InvokeDvdCallback(c.callback, c.result, c.block);
     }
-    s_draining = false;
 }
 
 // Same shape as InvokeDvdCallback minus the command block: the DVDLow callbacks
@@ -1218,7 +1218,9 @@ PPC_NATIVE_OVERRIDE(80138370 /*mkw:80166964*/, DVDLowClearCoverInterrupt_8016696
 // DVDGetDriveStatus (SDWP18 801343E0, translated): the loaders' poll (HuDvd::ErrorWatch 80009940, called in the wait
 // loops of HuDvd::DataReadWait 80009564..80009570) - deliver queued read completions first.
 extern "C" void DVDGetDriveStatus_DrainWrapper(CpuContext* ctx) {
+    const uint32_t block = ctx->gpr[3], lr = ctx->lr;  // a delivered callback clobbers both
     DVD_HLE_DrainCompletions();
+    ctx->gpr[3] = block; ctx->lr = lr;
     GuestFunctions::NextTranslation(MKW_GADDR(801343E0 /*lis*/))(ctx);
 }
 
@@ -1251,6 +1253,8 @@ extern "C" void DVDCancelAsync_PendingWrapper(CpuContext* ctx) {
 // DVDGetCommandBlockStatus (SDWP18 80134310, translated): HuData readers that pass no callback poll it
 // (loops at 8000C190..8000C1AC, 8000C3A8, 8000BED0..8000BEEC) - deliver queued completions first.
 extern "C" void DVDGetCommandBlockStatus_DrainWrapper(CpuContext* ctx) {
+    const uint32_t block = ctx->gpr[3], lr = ctx->lr;  // a delivered callback clobbers both
     DVD_HLE_DrainCompletions();
+    ctx->gpr[3] = block; ctx->lr = lr;
     GuestFunctions::NextTranslation(MKW_GADDR(80134310 /*lis*/))(ctx);
 }

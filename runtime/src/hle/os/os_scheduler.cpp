@@ -454,8 +454,7 @@ extern "C" void OSWakeupThread_HLE_801aaaa4(CpuContext* ctx)
     WakeupThreadQueue(ctx, true);
 }
 
-// Ported from the One Piece Unlimited Adventure recompilation (shared vault: synthesis/shared-hle-runtime). No caller in
-// Lost in Shadow yet; a GXSetDrawDone / frame-pacing HLE can call it once per frame.
+// Called once per frame from the GXSetDrawDone HLE (hle/lis/gx_lis.cpp).
 // OSYieldThread semantics for the running guest thread: if a READY thread of equal or higher priority waits in the
 // run queue (RunQueueBits), put the running thread at the tail of its priority queue and switch (SelectThread(TRUE)).
 // On hardware an equal-priority thread gets the CPU whenever an interrupt-woken higher-priority thread (the sound

@@ -246,6 +246,10 @@ void copy_tex(const void* dest, GXBool clear, u32 copyControl) noexcept {
     if (upperDest != nullptr) {
       const auto upperHandle = upper != nullptr ? upper->handle : copy.handle;
       const auto lowerHandle = lower != nullptr ? lower->handle : copy.handle;
+      // The upper part may itself be a joined copy already: keep the game's own first copy.
+      const bool upperJoined = upper != nullptr && upper->ownHandle;
+      const auto ownHandle = upperJoined ? upper->ownHandle : upperHandle;
+      const u32 ownHeight = upperJoined ? upper->ownHeight : upperLogicalH;
       const auto combined = texture::resolve_copy_texture({
           .dest = upperDest,
           .width = dstWidth,
@@ -256,6 +260,8 @@ void copy_tex(const void* dest, GXBool clear, u32 copyControl) noexcept {
       combinedRef.width = logicalW;
       combinedRef.height = upperLogicalH + lowerLogicalH;
       combinedRef.pixelFormat = g_gxState.pixelFmt;
+      combinedRef.ownHandle = ownHandle;
+      combinedRef.ownHeight = ownHeight;
       stitchCopies.push_back({.src = upperHandle, .dst = combined.handle, .dstX = 0, .dstY = 0});
       stitchCopies.push_back({.src = lowerHandle, .dst = combined.handle, .dstX = 0, .dstY = upperHandle->size.height});
     }
