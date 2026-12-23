@@ -15,24 +15,11 @@
 // goes to the translated SDK (the Bluetooth pass-through of wiimote/wiimote_host.cpp).
 //
 // Sources, OR-ed together every read (nothing while the runtime overlay blocks input):
-//   keyboard + mouse  the PC scheme approved 2026-12-20 (programs/Recomp/docs/pc-controls-proposal.md). The mouse is
-//             always the pointer and W/A/S/D the Nunchuk stick (menus see the stick as D-pad directions). Buttons
-//             depend on the scene (Context below; vault entities/main-dol-layout, "Inputs by scene"), taken when the
-//             key goes down and kept until it is released:
-//               boot (strap screen, movies)  Enter / Space / Esc / left click = A, nothing else
-//               title                        Enter / Space / left click = A, nothing else
-//               menus (save data, ...)       left click / Enter / Space = A, right click / Esc / Backspace = B,
-//                                            Left Shift = C, Left Ctrl = Z, arrows = D-pad, wheel = D-pad Up / Down
-//               in game                      Space / Enter = A, left click / F = B (hold: fairy search, drag),
-//                                            right click / Left Ctrl = Z, Q / E and arrows = D-pad (rotation device),
-//                                            Esc = +, Left Shift = C, 1 / 2 / - = 1 / 2 / -; while a message window
-//                                            is open left click = A
-//               pause menu                   left click / Enter / Space = A, arrows = D-pad, wheel = D-pad Up / Down;
-//                                            main page Esc / right click = + (close), Backspace = B; sub-pages
-//                                            Esc / right click / Backspace = B
-//             No key sends HOME.
-//   gamepad   first SDL gamepad: South=A East=B West=1 North=2 Start=+ Back=- Guide=HOME, D-pad, left stick =
-//             Nunchuk stick, left trigger = Z, left shoulder = C (as OPUC)
+//   keyboard, mouse and gamepads  the actions of controls.cpp, bound on the F10 Controls page (input_mapping.h). What an
+//             input means depends on the scene (LisControls::Scene; vault entities/main-dol-layout, "Inputs by scene"), taken
+//             when it goes down and kept until it is released.
+//             The mouse is the pointer. The pointer stick of a gamepad moves a pointer of its own, shown while it is used and
+//             hidden a few seconds later, so that a menu's D-pad selection is not fought by a pointer resting on an entry.
 //   script    LIS_INPUT_SCRIPT="<sec>:<buttons>[:<dur>],..." (seconds since the first KPADRead, default 0.15 s),
 //             buttons joined by '+': A B 1 2 PLUS MINUS HOME UP DOWN LEFT RIGHT Z C, SX=/SY= (stick -1..1),
 //             PX=/PY= (pointer -1..1, raw KPAD pos), MX=/MY= (mouse at this fraction 0..1 of the game window, through
@@ -46,15 +33,17 @@
 //   LIS_TRACE_INPUT=1 logs every change of the hold word and of the scene.
 #include "abi_bridge.h"
 #include "guest_function_imports.h"
+#include "hle/lis/controls.h"
+#include "hle/lis/pc_prompts.h"
+#include "controls_page.h"
 #include "hle_stubs.h"
 #include "input_bindings.h"
 #include "memory.h"
 #include "runtime_config.h"
+#include "virtual_pads.h"
 #include "guest_abi/cpu_context.h"
 #include "guest_abi/dispatch.h"
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_scancode.h>
@@ -68,9 +57,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <deque>
-#include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 extern "C" uint32_t SCGetAspectRatio_HLE();   // hle/sc.cpp: the answer the game's SCGetAspectRatio gets
@@ -100,9 +88,11 @@ struct ScriptEvent {
     uint32_t buttons = 0;
     bool stick = false, pointer = false, mouse = false;
     float sx = 0, sy = 0, px = 0, py = 0, mx = 0.5f, my = 0.5f;
-    std::vector<int> keys;   // PC scheme input codes (KEY_* / MOUSE_*)
-    int wheel = 0;           // WHEEL_UP +1 / WHEEL_DOWN -1, sent once at the event's start
-    bool wheelFired = false;
+    std::vector<InputMapping::HostInput> keys;   // KEY_* / MOUSE_* / WHEEL_*
+    std::vector<std::string> pads;   // PAD<n>_*: an emulated gamepad (virtual_pads.h)
+    bool padsDown = false;
+    std::vector<std::string> page;   // UI_*: the F10 Controls page, once at the start (controls_page.h)
+    bool pageDone = false;
     std::string shot;        // SHOT=<name>: ask tools/run.ps1 for a screenshot (a request file in LIS_SHOT_DIR)
     bool shotFired = false;
 };
@@ -120,8 +110,8 @@ struct State {
     std::chrono::steady_clock::time_point start;
     std::vector<ScriptEvent> script;
     uint32_t lastHold = 0;
-    SDL_Gamepad* pad = nullptr;
-    std::deque<uint32_t> pulses;   // queued D-pad samples (mouse wheel notches)
+    float stickX = 0, stickY = 0;   // the pointer of a gamepad's stick, KPAD pos
+    int stickShown = 0;             // retraces left before it hides
     int32_t lastOvl = -2;
     std::array<double, 64> ovlStart{};   // script time each overlay last became current (-1 = never)
 } g;
@@ -130,7 +120,7 @@ bool RealRemotes() { return RuntimeConfigFile::WiiRemotesEnabled(); }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Scene. The PC keys mean different Wii buttons per scene; the scene is read from guest memory every sample.
-enum class Ctx : uint8_t { Boot, Title, Menu, Game, GameMessage, PauseMain, PauseSub };
+using Ctx = LisControls::Scene;
 
 const char* CtxName(Ctx c) {
     switch (c) {
@@ -143,146 +133,6 @@ const char* CtxName(Ctx c) {
 
 Ctx ReadContext();   // below, next to the guest addresses it reads
 
-// ---------------------------------------------------------------------------------------------------------------
-// PC keyboard + mouse scheme. Input codes: SDL scancodes, then the mouse buttons after SDL_SCANCODE_COUNT.
-constexpr int kMouseLeft = SDL_SCANCODE_COUNT, kMouseRight = SDL_SCANCODE_COUNT + 1,
-              kMouseMiddle = SDL_SCANCODE_COUNT + 2, kCodeCount = SDL_SCANCODE_COUNT + 3;
-constexpr int kWheelPulseOn = 3, kWheelPulseOff = 3;   // retraces a wheel notch holds the D-pad, then releases it
-constexpr size_t kWheelQueueMax = 4 * (kWheelPulseOn + kWheelPulseOff);
-
-// The Wii buttons a PC input means in a scene (decided when it goes down, kept while it is held).
-uint32_t Bind(int code, Ctx c) {
-    const bool lmb = code == kMouseLeft, rmb = code == kMouseRight;
-    const bool enter = code == SDL_SCANCODE_RETURN || code == SDL_SCANCODE_KP_ENTER, space = code == SDL_SCANCODE_SPACE;
-    const bool esc = code == SDL_SCANCODE_ESCAPE, back = code == SDL_SCANCODE_BACKSPACE;
-    auto arrows = [code]() -> uint32_t {
-        switch (code) {
-        case SDL_SCANCODE_UP: return kUp; case SDL_SCANCODE_DOWN: return kDown;
-        case SDL_SCANCODE_LEFT: return kLeft; case SDL_SCANCODE_RIGHT: return kRight;
-        default: return 0;
-        }
-    };
-    switch (c) {
-    case Ctx::Boot:   // strap screen and movies: trig & 0x7F1F skips
-        return (enter || space || esc || lmb) ? kA : 0;
-    case Ctx::Title:  // any button but HOME starts
-        return (enter || space || lmb) ? kA : 0;
-    case Ctx::Menu:   // save data / Difficulty and the other out-of-game screens
-        if (lmb || enter || space) return kA;
-        if (rmb || esc || back) return kB;
-        if (code == SDL_SCANCODE_LSHIFT) return kC;
-        if (code == SDL_SCANCODE_LCTRL) return kZ;
-        return arrows();
-    case Ctx::Game:
-    case Ctx::GameMessage:
-        if (space || enter) return kA;
-        if (lmb) return c == Ctx::GameMessage ? kA : kB;
-        if (code == SDL_SCANCODE_F) return kB;
-        if (rmb || code == SDL_SCANCODE_LCTRL) return kZ;
-        if (code == SDL_SCANCODE_Q) return kLeft;
-        if (code == SDL_SCANCODE_E) return kRight;
-        if (esc) return kPlus;
-        if (code == SDL_SCANCODE_LSHIFT) return kC;
-        if (code == SDL_SCANCODE_1) return k1;
-        if (code == SDL_SCANCODE_2) return k2;
-        if (code == SDL_SCANCODE_MINUS || code == SDL_SCANCODE_KP_MINUS) return kMinus;
-        return arrows();
-    case Ctx::PauseMain:
-        if (lmb || enter || space) return kA;
-        if (esc || rmb) return kPlus;
-        if (back) return kB;
-        return arrows();
-    case Ctx::PauseSub:
-        if (lmb || enter || space) return kA;
-        if (esc || rmb || back) return kB;
-        return arrows();
-    }
-    return 0;
-}
-
-bool WheelScrolls(Ctx c) { return c == Ctx::Menu || c == Ctx::PauseMain || c == Ctx::PauseSub; }
-
-struct Keys {
-    std::mutex m;
-    std::array<bool, kCodeCount> held{};
-    std::array<bool, kCodeCount> latched{};   // went down since the last sample: a tap shorter than a sample counts once
-    std::array<bool, kCodeCount> bound{};
-    std::array<uint32_t, kCodeCount> buttons{};
-    int wheel = 0;                             // pending notches, + up / - down
-    bool watching = false;
-} keys;
-
-void PressLocked(int code) {
-    if (code < 0 || code >= kCodeCount || keys.held[code]) return;
-    keys.held[code] = true;
-    keys.latched[code] = true;
-}
-
-void ReleaseLocked(int code) {
-    if (code >= 0 && code < kCodeCount) keys.held[code] = false;
-}
-
-void ClearLocked() {
-    keys.held.fill(false);
-    keys.latched.fill(false);
-    keys.bound.fill(false);
-    keys.wheel = 0;
-}
-
-int MouseCode(uint8_t button) {
-    return button == SDL_BUTTON_LEFT ? kMouseLeft : button == SDL_BUTTON_RIGHT ? kMouseRight
-         : button == SDL_BUTTON_MIDDLE ? kMouseMiddle : -1;
-}
-
-// Runs on the thread that pumps SDL events. Key repeats are ignored.
-bool SDLCALL EventWatch(void*, SDL_Event* e) {
-    std::lock_guard<std::mutex> l(keys.m);
-    if (InputBindings::InputBlocked()) { ClearLocked(); return true; }   // the runtime overlay owns input
-    switch (e->type) {
-    case SDL_EVENT_KEY_DOWN: if (!e->key.repeat) PressLocked(e->key.scancode); break;
-    case SDL_EVENT_KEY_UP: ReleaseLocked(e->key.scancode); break;
-    case SDL_EVENT_MOUSE_BUTTON_DOWN: PressLocked(MouseCode(e->button.button)); break;
-    case SDL_EVENT_MOUSE_BUTTON_UP: ReleaseLocked(MouseCode(e->button.button)); break;
-    case SDL_EVENT_MOUSE_WHEEL: {
-        const float y = e->wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e->wheel.y : e->wheel.y;
-        if (y > 0) keys.wheel++; else if (y < 0) keys.wheel--;
-        break;
-    }
-    case SDL_EVENT_WINDOW_FOCUS_LOST: ClearLocked(); break;
-    default: break;
-    }
-    return true;
-}
-
-// One sample of the PC scheme: the buttons of every input that is down (or was tapped since the last sample).
-uint32_t ReadKeys(Ctx c, const std::array<bool, kCodeCount>& scriptKeys, int scriptWheel) {
-    std::lock_guard<std::mutex> l(keys.m);
-    static std::array<bool, kCodeCount> lastScript{};
-    for (int i = 0; i < kCodeCount; ++i) {
-        if (scriptKeys[i] && !lastScript[i]) PressLocked(i);
-        if (!scriptKeys[i] && lastScript[i]) ReleaseLocked(i);
-    }
-    lastScript = scriptKeys;
-    keys.wheel += scriptWheel;
-    uint32_t hold = 0;
-    for (int i = 0; i < kCodeCount; ++i) {
-        if (!keys.held[i] && !keys.latched[i]) { keys.bound[i] = false; continue; }
-        if (!keys.bound[i]) { keys.buttons[i] = Bind(i, c); keys.bound[i] = true; }
-        hold |= keys.buttons[i];
-        keys.latched[i] = false;
-        if (!keys.held[i]) keys.bound[i] = false;
-    }
-    while (keys.wheel != 0) {
-        const uint32_t dir = keys.wheel > 0 ? kUp : kDown;
-        keys.wheel += keys.wheel > 0 ? -1 : 1;
-        if (!WheelScrolls(c) || g.pulses.size() >= kWheelQueueMax) continue;
-        g.pulses.insert(g.pulses.end(), kWheelPulseOn, dir);
-        g.pulses.insert(g.pulses.end(), kWheelPulseOff, 0u);
-    }
-    if (!g.pulses.empty()) { hold |= g.pulses.front(); g.pulses.pop_front(); }
-    return hold;
-}
-
 uint32_t ParseToken(const std::string& t, ScriptEvent& e) {
     if (t == "A") return kA; if (t == "B") return kB; if (t == "1") return k1; if (t == "2") return k2;
     if (t == "PLUS" || t == "+") return kPlus; if (t == "MINUS" || t == "-") return kMinus; if (t == "HOME") return kHome;
@@ -294,18 +144,20 @@ uint32_t ParseToken(const std::string& t, ScriptEvent& e) {
     if (t.rfind("PY=", 0) == 0) { e.pointer = true; e.py = std::strtof(t.c_str() + 3, nullptr); return 0; }
     if (t.rfind("MX=", 0) == 0) { e.mouse = true; e.mx = std::strtof(t.c_str() + 3, nullptr); return 0; }
     if (t.rfind("MY=", 0) == 0) { e.mouse = true; e.my = std::strtof(t.c_str() + 3, nullptr); return 0; }
-    if (t == "MOUSE_LEFT") { e.keys.push_back(kMouseLeft); return 0; }
-    if (t == "MOUSE_RIGHT") { e.keys.push_back(kMouseRight); return 0; }
-    if (t == "MOUSE_MIDDLE") { e.keys.push_back(kMouseMiddle); return 0; }
+    if (t == "MOUSE_LEFT") { e.keys.push_back(InputMapping::Mouse(SDL_BUTTON_LEFT)); return 0; }
+    if (t == "MOUSE_RIGHT") { e.keys.push_back(InputMapping::Mouse(SDL_BUTTON_RIGHT)); return 0; }
+    if (t == "MOUSE_MIDDLE") { e.keys.push_back(InputMapping::Mouse(SDL_BUTTON_MIDDLE)); return 0; }
     if (t.rfind("SHOT=", 0) == 0) { e.shot = t.substr(5); return 0; }
-    if (t == "WHEEL_UP") { e.wheel = 1; return 0; }
-    if (t == "WHEEL_DOWN") { e.wheel = -1; return 0; }
+    if (t == "WHEEL_UP") { e.keys.push_back(InputMapping::Wheel(InputMapping::Up)); return 0; }
+    if (t == "WHEEL_DOWN") { e.keys.push_back(InputMapping::Wheel(InputMapping::Down)); return 0; }
+    if (t.rfind("PAD", 0) == 0) { e.pads.push_back(t); return 0; }
+    if (t.rfind("UI_", 0) == 0) { e.page.push_back(t); return 0; }
     if (t.rfind("KEY_", 0) == 0) {
         std::string name = t.substr(4);
         if (name == "LSHIFT") name = "Left Shift"; else if (name == "RSHIFT") name = "Right Shift";
         else if (name == "LCTRL") name = "Left Ctrl"; else if (name == "RCTRL") name = "Right Ctrl";
         const SDL_Scancode sc = SDL_GetScancodeFromName(name.c_str());
-        if (sc != SDL_SCANCODE_UNKNOWN) { e.keys.push_back(sc); return 0; }
+        if (sc != SDL_SCANCODE_UNKNOWN) { e.keys.push_back(InputMapping::Key(sc)); return 0; }
     }
     std::fprintf(stderr, "[lis] LIS_INPUT_SCRIPT: unknown token '%s'\n", t.c_str());
     return 0;
@@ -315,8 +167,6 @@ void Init() {
     g.init = true;
     g.start = std::chrono::steady_clock::now();
     g.trace = std::getenv("LIS_TRACE_INPUT") != nullptr;
-    keys.watching = SDL_AddEventWatch(EventWatch, nullptr);
-    if (!keys.watching) std::fprintf(stderr, "[lis] keyboard/mouse scheme: SDL_AddEventWatch failed: %s\n", SDL_GetError());
     if (const char* s = std::getenv("LIS_INPUT_SCRIPT")) {
         std::string all(s);
         size_t pos = 0;
@@ -350,17 +200,6 @@ void Init() {
         }
         std::fprintf(stderr, "[lis] input script: %zu event(s)\n", g.script.size());
     }
-}
-
-void OpenGamepad() {
-    if (g.pad) return;
-    int count = 0;
-    SDL_JoystickID* ids = SDL_GetGamepads(&count);
-    if (ids && count > 0) {
-        g.pad = SDL_OpenGamepad(ids[0]);
-        if (g.pad) std::fprintf(stderr, "[lis] virtual Wii Remote reads gamepad '%s'\n", SDL_GetGamepadName(g.pad));
-    }
-    SDL_free(ids);
 }
 
 // Mouse position (window units) -> KPAD pos. Cursor::UpdatePointer (800765E0) puts the cursor at 640x480 EFB
@@ -430,6 +269,16 @@ Ctx ReadContext() {
     return Ctx::Game;
 }
 
+// Presses and releases the emulated gamepad inputs of a script event when it starts and ends.
+struct PadEdges {
+    ScriptEvent& event;
+    bool before;
+    ~PadEdges() {
+        if (event.padsDown == before) return;
+        for (const std::string& name : event.pads) VirtualPads::Set(name, event.padsDown);
+    }
+};
+
 Sample Poll() {
     Sample s;
     const Ctx ctx = ReadContext();
@@ -448,9 +297,10 @@ Sample Poll() {
         if (ovl >= 0 && ovl < static_cast<int32_t>(g.ovlStart.size())) g.ovlStart[ovl] = now;
         g.lastOvl = ovl;
     }
-    std::array<bool, kCodeCount> scriptKeys{};
-    int scriptWheel = 0;
+    std::vector<InputMapping::HostInput> held;
     for (ScriptEvent& e : g.script) {
+        const bool padsWereDown = std::exchange(e.padsDown, false);
+        const auto padsAtEnd = PadEdges{e, padsWereDown};
         double t = now;
         if (e.ovl >= 0) {
             if (e.ovl >= static_cast<int32_t>(g.ovlStart.size()) || g.ovlStart[e.ovl] < 0 || ovl != e.ovl) continue;
@@ -458,8 +308,9 @@ Sample Poll() {
         }
         if (t < e.at || t >= e.at + e.dur) continue;
         s.hold |= e.buttons;
-        for (int c : e.keys) scriptKeys[c] = true;
-        if (e.wheel != 0 && !e.wheelFired) { scriptWheel += e.wheel; e.wheelFired = true; }
+        held.insert(held.end(), e.keys.begin(), e.keys.end());
+        e.padsDown = !e.pads.empty();
+        if (!std::exchange(e.pageDone, true)) for (const std::string& name : e.page) ControlsPage::Script(name);
         if (!e.shot.empty() && !e.shotFired) {
             e.shotFired = true;
             if (const char* dir = std::getenv("LIS_SHOT_DIR")) {
@@ -478,23 +329,35 @@ Sample Poll() {
             }
         }
     }
-    if (InputBindings::InputBlocked()) {
-        std::lock_guard<std::mutex> l(keys.m);
-        ClearLocked();
-        return s;
+    const LisControls::Sample k = LisControls::Read(ctx, held);
+    if (InputBindings::InputBlocked()) return s;
+    s.hold |= k.hold;
+    s.sx += k.sx;
+    s.sy += k.sy;
+
+    // The pointer stick: squared, so that small tilts aim; across the picture in about a second.
+    constexpr float kPointerSpeed = 0.035f;
+    constexpr int kPointerShown = 240;
+    if (k.px != 0 || k.py != 0) {
+        const float edge = SCGetAspectRatio_HLE() == 1 ? 1.2375f : 1.f;   // see MouseToPointer
+        g.stickX = std::clamp(g.stickX + k.px * std::fabs(k.px) * kPointerSpeed * edge, -edge, edge);
+        g.stickY = std::clamp(g.stickY + k.py * std::fabs(k.py) * kPointerSpeed, -1.f, 1.f);
+        g.stickShown = kPointerShown;
+    } else if (k.mouseMoved || (k.hold & (kUp | kDown | kLeft | kRight)) != 0) {
+        g.stickShown = 0;
+    } else if (g.stickShown > 0 && (k.hold & (kB | kZ)) == 0) {
+        --g.stickShown;   // it stays while something is grabbed
+    }
+    if (g.stickShown > 0 && !s.pointerValid) {
+        s.pointerValid = true;
+        s.px = g.stickX;
+        s.py = g.stickY;
     }
 
-    // Keyboard + mouse buttons: the PC scheme for this scene. W/A/S/D are the Nunchuk stick everywhere.
-    s.hold |= ReadKeys(ctx, scriptKeys, scriptWheel);
-    if (const bool* k = SDL_GetKeyboardState(nullptr)) {
-        if (k[SDL_SCANCODE_W]) s.sy += 1.f;
-        if (k[SDL_SCANCODE_S]) s.sy -= 1.f;
-        if (k[SDL_SCANCODE_A]) s.sx -= 1.f;
-        if (k[SDL_SCANCODE_D]) s.sx += 1.f;
-    }
-
-    // Mouse position: the pointer over the game's picture
-    if (SDL_Window* w = SDL_GetMouseFocus()) {
+    // Mouse position: the pointer over the game's picture. A gamepad in use hides it until the mouse moves.
+    static bool mouse = true;
+    mouse = k.mouseMoved || (mouse && InputMapping::ActiveDevice().empty());
+    if (SDL_Window* w = mouse ? SDL_GetMouseFocus() : nullptr) {
         float mx = 0, my = 0;
         SDL_GetMouseState(&mx, &my);
         int ww = 0, wh = 0;
@@ -505,28 +368,6 @@ Sample Poll() {
         }
     }
 
-    // Gamepad (OPUC's mapping)
-    OpenGamepad();
-    if (g.pad) {
-        auto b = [](SDL_GamepadButton x) { return SDL_GetGamepadButton(g.pad, x); };
-        if (b(SDL_GAMEPAD_BUTTON_SOUTH)) s.hold |= kA;
-        if (b(SDL_GAMEPAD_BUTTON_EAST)) s.hold |= kB;
-        if (b(SDL_GAMEPAD_BUTTON_WEST)) s.hold |= k1;
-        if (b(SDL_GAMEPAD_BUTTON_NORTH)) s.hold |= k2;
-        if (b(SDL_GAMEPAD_BUTTON_START)) s.hold |= kPlus;
-        if (b(SDL_GAMEPAD_BUTTON_BACK)) s.hold |= kMinus;
-        if (b(SDL_GAMEPAD_BUTTON_GUIDE)) s.hold |= kHome;
-        if (b(SDL_GAMEPAD_BUTTON_DPAD_UP)) s.hold |= kUp;
-        if (b(SDL_GAMEPAD_BUTTON_DPAD_DOWN)) s.hold |= kDown;
-        if (b(SDL_GAMEPAD_BUTTON_DPAD_LEFT)) s.hold |= kLeft;
-        if (b(SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) s.hold |= kRight;
-        if (b(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) s.hold |= kC;
-        if (SDL_GetGamepadAxis(g.pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 16000) s.hold |= kZ;
-        const float ax = SDL_GetGamepadAxis(g.pad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f;
-        const float ay = -SDL_GetGamepadAxis(g.pad, SDL_GAMEPAD_AXIS_LEFTY) / 32767.0f;
-        if (std::fabs(ax) > 0.15f) s.sx += ax;
-        if (std::fabs(ay) > 0.15f) s.sy += ay;
-    }
     const float mag = std::sqrt(s.sx * s.sx + s.sy * s.sy);
     if (mag > 1.0f) { s.sx /= mag; s.sy /= mag; }
     return s;
@@ -558,6 +399,7 @@ extern "C" void KPADRead_LiS(CpuContext* ctx)
     const uint32_t chan = ctx->gpr[3], buf = ctx->gpr[4], length = ctx->gpr[5];
     if (chan != 0 || !GuestPtr(buf) || length == 0) { ctx->gpr[3] = 0; return; }
     const Sample s = Poll();
+    LisPcPrompts::Update();
     const uint32_t e = buf;
     for (uint32_t o = 0; o < kKpadStatusSize; o += 4) Memory::Write32(e + o, 0);
     Memory::Write32(e + 0x00, s.hold);

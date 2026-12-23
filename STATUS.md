@@ -122,6 +122,23 @@ None. The game runs as intended throughout (confirmed by the user, 2026-12-23).
 
 ## Checks and fixes on the way
 
+**Controls can be changed, for every device (2026-12-23).** The keyboard, the mouse and every gamepad are bound to actions
+(`runtime/src/hle/lis/controls.cpp`), not to Wii buttons. `runtime/src/input_mapping.cpp` holds the bindings (Config.toml `[keyboard]` and
+`[gamepad_<kind>]`), `controls_page.cpp` the F10 > Controls page, `button_icons.cpp` the pictures. The keyboard and mouse layout
+is the old one; the gamepad layouts are new (left stick walks, right stick moves the pointer).
+- `pc_prompts.cpp` draws the bound inputs into the prompt pictures and rewrites the sentences that name a control when the game
+  asks for a text (`gmMess::GetInBank`, `GetCopy`): the approved PC wording while the first keyboard bindings are in place, else
+  the game's own sentence with the names of the bound inputs (`tools/pc_prompts/generic.py`).
+- `tools/button-icons/gen.cs -- shadow` draws the icon sheet (`runtime/src/button_icons.inc`, a PNG in the program): keys,
+  mouse, Xbox, PlayStation, GameCube, Switch, Joy-Con and Steam inputs. The files above but the sheet are the same in the One Piece Unlimited
+  recompilations.
+- Moving an input takes it from any action that could not use it any more (`Conflict` in `input_mapping.cpp`); an input written into
+  Config.toml by hand leaves the first layout's place the same way.
+- Back sends +, Z or B by scene, chosen when it goes down. A right click now skips the strap screen and the movies too.
+- `[game] button_icons` fixes one kind of picture; `"wii"` keeps the game's own, from their next load on.
+- Tests: `RECOMP_VIRTUAL_PADS=<type>,...` plugs in emulated pads with the real USB ids (`virtual_pads.h`); the input script takes
+  `PAD<n>_<input>` and `UI_<widget>` for the page (`controls_page.h`). What SDL's drivers do with a real pad is not covered.
+
 M8 checked (2026-12-17, P23): audio. `LIS_AUDIO_DUMP=<path>` (ported from OPUA) writes the mixed output as raw
 32 kHz stereo S16LE. Against the Dolphin harness DSP dump the title BGM and wind ambience are sample-identical, the
 start sound correlates 0.998, and the first stage 0.994–0.996 with a steady −42 dBFS residual. The harness's MINUS

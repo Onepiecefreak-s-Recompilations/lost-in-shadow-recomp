@@ -43,28 +43,33 @@ translated ahead of time together with `main.dol`, and the game's own loading is
 
 The menus run at 60 FPS and the stages at 30 FPS, as on a console set to 60 Hz.
 
-**Controls: keyboard, mouse and gamepad.** A virtual Wii Remote + Nunchuk is driven from the keyboard and mouse, or
-from the first SDL gamepad. The layouts are fixed. The mouse is always the pointer. In the game:
+**Controls: keyboard, mouse and gamepad.** A virtual Wii Remote + Nunchuk is driven by the keyboard, the mouse and every
+connected gamepad together. The layout at first:
 
-| Action | Keys |
-|---|---|
-| Walk (Nunchuk stick) | W A S D |
-| Jump (A; hold for the full jump) | Space, Enter |
-| Use / grab, sword attack (B) | Left mouse button, F |
-| Fairy search at the pointer (hold B) | Hold the left mouse button |
-| Drag a handle (hold B and move the pointer) | Drag with the left mouse button |
-| Second grab (Z) | Right mouse button, Left Ctrl |
-| Rotation device (D-pad left / right) | Q / E, arrow keys |
-| Advance a message | Space, Enter, left or right mouse button |
-| Pause menu (+) | Esc |
-| C / 1 / 2 / − | Left Shift / 1 / 2 / − |
+| Action | Keyboard and mouse | Gamepad (Xbox names) |
+|---|---|---|
+| Walk (Nunchuk stick) | W A S D | Left stick |
+| Pointer | Mouse | Right stick |
+| Jump (A; hold for the full jump) | Space, Enter | A |
+| Use / grab, sword attack (B) | Left mouse button, F | X, RT |
+| Fairy search at the pointer (hold B) | Hold the left mouse button | Hold RT, aim with the right stick |
+| Drag a handle (hold B and move the pointer) | Drag with the left mouse button | Hold RT, move the right stick |
+| Second grab (Z) | Right mouse button, Left Ctrl | LT |
+| Rotation device (D-pad left / right) | Q / E, arrow keys | LB / RB, D-pad |
+| Advance a message | Space, Enter, left or right mouse button | A, B |
+| Pause menu (+) | Esc | Menu |
+| C / 1 / 2 / − | Left Shift / 1 / 2 / − | Y / none / none / View |
 
-In menus: the mouse, W A S D, the arrow keys or the mouse wheel select, left mouse button, Enter or Space confirms,
-right mouse button, Esc or Backspace goes back. The game's button prompts show these keys
-instead of the Wii Remote buttons, with the letters of your keyboard layout (Z Q S D on AZERTY).
+In menus: the mouse, W A S D, the arrow keys or the mouse wheel select, left mouse button, Enter or Space confirms, right mouse
+button, Esc or Backspace goes back; on a gamepad the left stick or D-pad selects, A confirms, B goes back (on Nintendo pads
+the buttons with these letters). The gamepad's pointer shows while its stick is used and hides after a few seconds. A single
+Joy-Con has no stick for the pointer: use the mouse for it.
 
-Gamepad: left stick = Nunchuk stick, South = A, East = B, West = 1, North = 2, Start = +, Back = −, Guide = HOME,
-D-pad = D-pad, left trigger = Z, left shoulder = C. The pointer needs the mouse.
+Everything can be changed under **F10 > Controls**: click an input and press the new one. Every action takes up to two
+inputs, and an input may do one thing on the field and another in menus. Each kind of gamepad keeps its own layout. The
+game's own button pictures follow: prompts, signs and hints in all languages show the input that is really bound, for the device
+used last (keyboard and mouse, Xbox, PlayStation, Nintendo Switch, GameCube or Steam). The same page fixes one kind of
+picture or brings the Wii's back.
 
 Real Wii Remotes paired over Bluetooth can be switched on in the settings bar (F10); after a restart they drive
 the game instead.

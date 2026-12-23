@@ -3,6 +3,7 @@
 #include "audio_backend.h"
 #include "aurora_events.h"
 #include "controller_mapping_wizard.h"
+#include "controls_page.h"
 #include "input_bindings.h"
 #include "music_attenuation.h"
 #include "runtime_config.h"
@@ -396,25 +397,11 @@ void DrawRumbleSettings() {
     }
 }
 
-// The game reads one Wii Remote + Nunchuk (hle/lis/wiimote_lis.cpp). Keyboard and mouse and the first SDL gamepad
-// both drive it with a fixed layout, so there is nothing to assign or map per player. With real Wii Remotes switched
-// on, those drive the game instead.
+// The game reads one Wii Remote + Nunchuk (hle/lis/wiimote_lis.cpp). The keyboard, the mouse and every gamepad drive
+// it together, each through its own bindings (controls_page.cpp).
 void DrawControllerSettings() {
     ImGui::Dummy(ImVec2(kControllerMenuWidth, 0.0f));
-    PushMenuTextWrap();
-    ImGui::TextUnformatted("The game reads one Wii Remote with a Nunchuk. Keyboard and mouse and the first connected "
-                           "gamepad both drive it; the layout is fixed (see Controls in the README). While real "
-                           "Wii Remotes are switched on below, they drive the game instead.");
-    ImGui::PopTextWrapPos();
-    int gamepadCount = 0;
-    SDL_JoystickID* gamepads = SDL_GetGamepads(&gamepadCount);
-    if (gamepads != nullptr && gamepadCount > 0) {
-        const char* name = SDL_GetGamepadNameForID(gamepads[0]);
-        ImGui::Text("Gamepad: %s", name != nullptr ? name : "Unknown controller");
-    } else {
-        ImGui::TextDisabled("No gamepad detected. If yours is missing, set it up below.");
-    }
-    SDL_free(gamepads);
+    ControlsPage::Draw();
     for (uint32_t port = 0; port < 4; ++port) {
         if (const Wiimote::SlotInfo remote = Wiimote::Slot(port); remote.attached) {
             ImGui::Spacing();
@@ -891,8 +878,9 @@ void DrawTopBar() {
         ImGui::EndMenu();
     }
 
-    ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(FLT_MAX, viewport->Size.y * 0.75f));
-    if (ImGui::BeginMenu("Controller settings")) {
+    ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(FLT_MAX, viewport->Size.y - ImGui::GetFrameHeight() - 8.0f));
+    ControlsPage::MarkMenu(ImGui::GetCursorScreenPos().x + 20.0f, viewport->Pos.y + ImGui::GetFrameHeight() * 0.5f);
+    if (ImGui::BeginMenu("Controls")) {
         DrawControllerSettings();
         // Nest capture under this menu so opening/closing the modal preserves
         // the settings popup and its current port and scroll position.
@@ -975,7 +963,7 @@ void PersistDisplayModeIfChanged() {
 }
 
 void ApplyInputBlockState() {
-    const bool blocked = controller_mapping_wizard::IsActive() || g_rebind.active ||
+    const bool blocked = controller_mapping_wizard::IsActive() || g_rebind.active || ControlsPage::Capturing() ||
                          g_exitPromptOpen || g_restartPromptOpen || g_topBarVisible || StartupScreenVisible();
     InputBindings::SetInputBlocked(blocked);
 }
@@ -1018,6 +1006,7 @@ void HandleEvents(const AuroraEvent* events) noexcept {
             continue;
         }
         controller_mapping_wizard::HandleSdlEvent(ev->sdl);
+        if (ControlsPage::HandleEvent(ev->sdl)) continue;
         if (g_rebind.active && (IsToggleKey(ev->sdl, SDL_SCANCODE_BACKSPACE) ||
                                 IsToggleKey(ev->sdl, SDL_SCANCODE_DELETE))) {
             CompleteRebind(static_cast<uint32_t>(PAD_KEY_INVALID));

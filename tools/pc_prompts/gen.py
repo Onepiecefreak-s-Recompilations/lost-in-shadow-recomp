@@ -1,15 +1,15 @@
-# Generates runtime/src/hle/lis/pc_prompts.inc: the PC prompt pictures, layout edits and message rules that
-# hle/lis/pc_prompts.cpp applies to the game's data right after it is decoded.
+# Generates runtime/src/hle/lis/pc_prompts.inc: which pictures show a button, the "Press Enter" title pictures, layout edits and
+# the sentences that name a control, for hle/lis/pc_prompts.cpp.
 #
 #   py -3 tools/pc_prompts/gen.py [--extract <data/extract/DATA/files>] [--preview <dir>]
 #
-# Pictures are drawn by icons.py / title.py (nothing is taken from the game) and encoded here into the texture
-# format the game's own picture uses at that spot (RGB5A3, RGB565 or CMPR), then run-length packed. The extracted
-# disc is only read to check each target's size and format; the runtime checks them again on the player's data
-# and leaves any picture that differs alone.
+# The buttons themselves are drawn at run time from the icon sheet (tools/button-icons/gen.cs, style "shadow"). The title
+# pictures are drawn by title.py (nothing is taken from the game), encoded here into the texture format of the game's own and
+# run-length packed. The extracted disc is only read to check each target's size and format; the runtime checks them again
+# on the player's data and leaves any picture that differs alone.
 import os, struct, sys, zlib
 sys.path.insert(0, os.path.dirname(__file__))
-import icons, title, messages
+import title, generic
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'runtime', 'src', 'hle', 'lis', 'pc_prompts.inc')
@@ -139,7 +139,15 @@ def c_u16(s):
     return 'u"' + ''.join(c if (32 <= ord(c) < 127 and c not in '"\\') else '\\u%04X' % ord(c) for c in s) + '"'
 
 
-LAYOUTS = {0: None, 1: ('W', 'A', 'S', 'D'), 2: ('Z', 'Q', 'S', 'D')}   # 0 = any, 1 = QWERTY / QWERTZ, 2 = AZERTY
+# The pictures that show a button: (pack, picture, what is bound (controls.cpp Prompt), pixels lower).
+BUTTONS = [
+    ('lyt_tutori', 'bu_a', 'jump', 0), ('lyt_tutori', 'bu_b', 'grab', 0), ('lyt_tutori', 'bu_c', 'c', 0), ('lyt_tutori', 'bu_z', 'grab2', 0),
+    ('lyt_tutori', 'bu_plus', 'pause', 0), ('lyt_tutori', 'bu_minus', 'minus', 0), ('lyt_tutori', 'bu_one', '1', 0), ('lyt_tutori', 'bu_two', '2', 0),
+    ('lyt_tutori', 'bu_jyuji', 'turn', 0), ('lyt_tutori', 'bu_stic', 'move', 0),
+    # the stick prompts, with the layout edits below: climb up; climb down / crawl at rest and pressed
+    ('lyt_tutori', 'bu_stic_b', 'up', 0), ('lyt_tutori', 'bu_stics_3_2', 'down', 0), ('lyt_tutori', 'bu_stics_3_3', 'down', 1.5),
+    ('lyt_p_memor', 'bu_a', 'confirm', 0),
+]
 # (pack, picture suffix, language of the text). The PAL game opens one pack per language, the NTSC-U game lyt_title_us
 # (three pictures), the NTSC-J game lyt_title, whose own line is English ("Press any button") too. All three discs carry
 # all of these packs.
@@ -148,8 +156,8 @@ TITLES = [('lyt_title_en_eu', 'en', 'en'), ('lyt_title_fr', 'fr', 'fr'), ('lyt_t
           ('lyt_title', 'jp', 'en')]
 
 # Stick prompts in lyt_tutori (tutori.brlyt, N_stick_*): the game flips and turns two stick pictures to show
-# up / down / crawl; key pictures must not be flipped or turned, so the panes are straightened and pointed at
-# their own pictures (W for up, S for down and crawl), and the stick-base panes are hidden.
+# up / down / crawl; pictures with a letter must not be flipped or turned, so the panes are straightened and pointed at
+# their own pictures (one for up, one for down and crawl), and the stick-base panes are hidden.
 LAYOUT_EDITS = [
     # (pack, brlyt, op, pane or material, values)
     ('lyt_tutori', 'blyt/tutori.brlyt', 'visible', 'base1', (0,)),
@@ -177,42 +185,39 @@ def main():
     if '--preview' in args: preview = args[args.index('--preview') + 1]
     disc = disc_formats(extract)
 
-    pictures = []   # (layout, pack, name, w, h, fmt, size, rle)
+    pictures = []   # (pack, name, w, h, fmt, size, rle)
 
-    def add(layout, pack, name, im):
+    def add(pack, name, im):
         w, h, fmt, size = disc[(pack, name)]
         assert im.size == (w, h), (pack, name, im.size, (w, h))
         data = encode(im, fmt)
         assert len(data) == size, (pack, name, len(data), size)
-        pictures.append((layout, pack, name, w, h, fmt, size, rle(data)))
-        if preview: im.save(os.path.join(preview, f'{pack}__{name}__{layout}.png'))
+        pictures.append((pack, name, w, h, fmt, size, rle(data)))
+        if preview: im.save(os.path.join(preview, f'{pack}__{name}.png'))
 
-    per_layout = {k: icons.build(v) for k, v in LAYOUTS.items() if v}
-    for pack, items in per_layout[1].items():
-        for name, im in items.items():
-            same = per_layout[2][pack][name].tobytes() == im.tobytes()
-            if same:
-                add(0, pack, name, im)
-            else:
-                add(1, pack, name, im)
-                add(2, pack, name, per_layout[2][pack][name])
     lines = title.build()
     for pack, suffix, lang in TITLES:
-        add(0, pack, f'press_{suffix}', lines[lang][0])
-        add(0, pack, f'press_k_{suffix}', lines[lang][1])
+        add(pack, f'press_{suffix}', lines[lang][0])
+        add(pack, f'press_k_{suffix}', lines[lang][1])
 
     o = []
-    o.append('// Generated by tools/pc_prompts/gen.py; do not edit. PC keyboard / mouse prompts for Lost in Shadow.')
-    o.append('// Pictures: drawn by tools/pc_prompts/icons.py and title.py, encoded in the format of the game picture they')
-    o.append('// replace and run-length packed as (count, word) triples: count 1..255, then the big-endian 16-bit word.')
-    o.append('// layout: 0 any keyboard, 1 QWERTY / QWERTZ, 2 AZERTY.')
+    o.append('// Generated by tools/pc_prompts/gen.py; do not edit. Button prompts for Lost in Shadow.')
+    o.append('// kButtonPictures: pictures that show a button, and what is bound to it. kPictures: the title line with the Enter key,')
+    o.append('// drawn by title.py, encoded in the format of the game picture it replaces and run-length packed as (count, word)')
+    o.append('// triples: count 1..255, then the big-endian 16-bit word.')
+    o.append('')
+    o.append('constexpr ButtonPicture kButtonPictures[] = {')
+    for pack, name, what, down in BUTTONS:
+        w, h, fmt, size = disc[(pack, name)]
+        o.append(f'    {{"data/{pack}.bin", "timg/{name}.tpl", "{what}", {w}, {h}, {fmt}, {size}, {float(down)}f}},')
+    o.append('};')
     o.append('')
     first = {}   # the same texels are stored once
     for i, p in enumerate(pictures):
-        if first.setdefault(p[7], i) == i: o.append(f'constexpr uint8_t kPicRle{i}[] = {{\n{c_bytes(p[7])}\n}};')
+        if first.setdefault(p[6], i) == i: o.append(f'constexpr uint8_t kPicRle{i}[] = {{\n{c_bytes(p[6])}\n}};')
     o.append('constexpr PcPicture kPictures[] = {')
-    for i, (layout, pack, name, w, h, fmt, size, r) in enumerate(pictures):
-        o.append(f'    {{{layout}, "data/{pack}.bin", "timg/{name}.tpl", {w}, {h}, {fmt}, {size}, kPicRle{first[r]}, sizeof(kPicRle{first[r]})}},')
+    for i, (pack, name, w, h, fmt, size, r) in enumerate(pictures):
+        o.append(f'    {{"data/{pack}.bin", "timg/{name}.tpl", {w}, {h}, {fmt}, {size}, kPicRle{first[r]}, sizeof(kPicRle{first[r]})}},')
     o.append('};')
     o.append('')
     o.append('constexpr PcLayoutEdit kLayoutEdits[] = {')
@@ -226,14 +231,20 @@ def main():
     o.append('};')
     o.append('')
     o.append('constexpr PcTextRule kTextRules[] = {')
-    for bank, rules in messages.RULES.items():
-        for old, new in rules:
-            o.append(f'    {{"data/{bank}.bin", {c_u16(old)}, {c_u16(new)}}},')
+    langs = {None: 'Any', 'title': 'Title', 'en': 'En', 'fr': 'Fr', 'it': 'It', 'ge': 'Ge', 'sp': 'Sp', 'jp': 'Jp'}
+    rules, seen = [], set()
+    for bank, old, new, text, lang in generic.table():
+        assert not (lang and generic.WII.search(text) and lang != 'title'), text
+        if old in seen: continue   # the same sentence in two banks
+        seen.add(old)
+        rules.append((old, new, text, lang))
+    for old, new, text, lang in rules:
+        o.append(f'    {{PcLanguage::{langs[lang]}, {c_u16(old)}, {c_u16(new)}, {c_u16(text)}}},')
     o.append('};')
     open(OUT, 'w', encoding='ascii', newline='\n').write('\n'.join(o) + '\n')
     total = sum(len(r) for r in first)
     print(f'{OUT}: {len(pictures)} pictures ({total} packed bytes), {len(LAYOUT_EDITS)} layout edits, '
-          f'{sum(len(r) for r in messages.RULES.values())} text rules')
+          f'{len(rules)} text rules')
 
 
 if __name__ == '__main__':

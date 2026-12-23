@@ -5,8 +5,9 @@
 #
 # A bank is UTF-16BE text: "@label" entries separated by "\r\n--\r\n", each with up to seven language slots
 # (JP, US, FR, IT, GE, SP, GB); lines inside a slot end in "\n", "[p]" starts a new page (vault
-# entities/main-dol-layout, "Inputs by scene" / the message notes). The runtime replaces each `old` with `new`
-# everywhere in the bank; every rule is checked here against the extracted banks (each must match).
+# entities/main-dol-layout, "Inputs by scene" / the message notes). The runtime replaces each `old` with `new` when the
+# game asks for the text, as long as the actions it names have their first keyboard / mouse binding; with a gamepad or
+# another binding it uses the sentences of generic.py.
 # {W} {A} {S} {D} {Q} {E} are filled in at run time with the names of the keys at those positions on the player's
 # keyboard (SDL key names, e.g. Z / Q on AZERTY), since the game reads keys by position.
 

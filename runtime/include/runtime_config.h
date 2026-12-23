@@ -76,6 +76,9 @@ struct RuntimeUserConfig {
     std::optional<int32_t> wiiIrSensitivity;
     std::optional<int32_t> wiiSpeakerVolume;
     std::optional<bool> wiiRumble;
+    std::optional<std::string> buttonIcons;  // button_icons.h
+    // [keyboard] and [gamepad_<kind>]: action -> input names (input_mapping.h).
+    std::map<std::string, std::map<std::string, std::vector<std::string>>> inputBindings;
     std::optional<bool> discordPresenceEnabled;
     // The application ID of the Discord application for Rich Presence; presence stays off without one.
     std::optional<std::string> discordClientId;
@@ -468,6 +471,15 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
         config.wiiSpeakerVolume = *value;
     }
     config.wiiRumble = FindConfigValue<bool>(document, "controller", "wii_rumble");
+    config.buttonIcons = FindConfigValue<std::string>(document, "game", "button_icons");
+    if (document.is_table()) {
+        for (const auto& [section, table] : document.as_table()) {
+            if (!table.is_table() || (section != "keyboard" && !section.starts_with("gamepad_"))) continue;
+            for (const auto& [key, value] : table.as_table()) {
+                if (auto names = FindConfigValue<std::vector<std::string>>(document, section, key)) config.inputBindings[section][key] = std::move(*names);
+            }
+        }
+    }
     config.discordPresenceEnabled = FindConfigValue<bool>(document, "discord", "enabled");
     config.discordClientId = FindConfigValue<std::string>(document, "discord", "client_id");
 
@@ -892,6 +904,9 @@ inline bool AttenuateMusicWhenMediaPlays(bool fallback = false) {
 
 // Bluetooth Wii Remotes. Read once before SDL's joystick subsystem comes up, so a
 // change only takes effect on the next launch.
+// Shared code asks this for old settings of the One Piece recompilations; this game never had the switch.
+inline bool PcButtonArt(bool fallback = true) { return fallback; }
+
 inline bool WiiRemotesEnabled(bool fallback = false) {
     return Get().wiiRemotes.value_or(fallback);
 }
