@@ -21,8 +21,8 @@ param(
 # Translates the user's own main.dol and compiles A Shadow's Recompilation with
 # the bundled toolchain. Run by the installed setup host (LocalBuildService.cs) against a
 # BuildWorkspace / Toolkit pair:
-#   BuildWorkspace\runtime, third_party\aurora, projects\lis\recomp.yml (inputs.dol.path =
-#   Assets/main.dol), Assets\main.dol, Assets\dll\*.rel (the disc's files/dll), Dependencies\,
+#   BuildWorkspace\runtime, third_party\aurora, projects\<release>\recomp.yml for every supported release
+#   (inputs.dol.path = Assets/main.dol), Assets\main.dol, Assets\dll\*.rel (the disc's files/dll), Dependencies\,
 #   LocalBuild.ps1, NativeBuildFlags.ps1
 #   Toolkit\Translator\Translator.Cli.exe, CMake\, Ninja\, llvm-mingw\, Redist\
 

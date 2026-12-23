@@ -4,12 +4,12 @@
 // What is changed (vault entities/main-dol-layout, "Button prompts"):
 //  - pictures inside layout archives (U8): the tutorial / gimmick prompt buttons of data/lyt_tutori.bin
 //    (timg/bu_*.tpl), the memories page's A button (data/lyt_p_memor.bin) and the title's "Press any button" line
-//    (data/lyt_title_{en_eu,fr,ge,it,sp}.bin timg/press_*.tpl). The replacements are drawn by
+//    (data/lyt_title{,_us,_en_eu,_fr,_ge,_it,_sp}.bin timg/press_*.tpl). The replacements are drawn by
 //    tools/pc_prompts (nothing taken from the game), pre-encoded in the format of the picture they replace and
 //    written over its texels; a picture whose size or format differs from the PAL disc's is left alone;
 //  - the stick prompts' panes in tutori.brlyt (straightened, pointed at their own key pictures, bases hidden),
 //    since the game flips and turns one stick picture for up / down / crawl and a key's letter must not be;
-//  - sentences in the message banks (data/mes_*.bin) that name Wii controls, rewritten in EN / FR / IT / GE / SP;
+//  - sentences in the message banks (data/mes_*.bin) that name Wii controls, rewritten in EN / FR / IT / GE / SP / JP;
 //    {W} {A} {S} {D} {Q} {E} become the names of the keys at those positions on the player's keyboard.
 //
 // Hook: HuData::ReadNum(resId, heapTag, heapMode) 8000ADA0, which every one of these packs goes through (layouts
@@ -278,13 +278,13 @@ std::vector<uint8_t> RewriteBank(std::string_view pack, const uint8_t* bank, uin
 
 namespace {
 
-constexpr uint32_t kReadNum = 0x8000ADA0u;
-constexpr uint32_t kDirectMallocNum = 0x8000DE70u;   // (heap, size, num)
-constexpr uint32_t kSetBlockTag = 0x8000E5B0u;       // (ptr, tag)
-constexpr uint32_t kDirectFree = 0x8000DEB0u;        // (ptr)
-constexpr uint32_t kDirTable = 0x80313048u;          // {char* path, s32 entrynum}[406]
+const uint32_t kReadNum = MKW_GADDR(8000ADA0);
+const uint32_t kDirectMallocNum = MKW_GADDR(8000DE70);   // (heap, size, num)
+const uint32_t kSetBlockTag = MKW_GADDR(8000E5B0);       // (ptr, tag)
+const uint32_t kDirectFree = MKW_GADDR(8000DEB0);        // (ptr)
+const uint32_t kDirTable = MKW_GADDR(80313048);          // {char* path, s32 entrynum}[406]
 constexpr uint32_t kDirCount = 406;
-constexpr uint32_t kDirSlots = 0x803E79E0u, kDirSlotSize = 0x64, kDirSlotCount = 128;
+const uint32_t kDirSlots = MKW_GADDR(803E79E0), kDirSlotSize = 0x64, kDirSlotCount = 128;
 
 std::string PackPath(uint32_t dirId) {
     if (dirId >= kDirCount) return {};

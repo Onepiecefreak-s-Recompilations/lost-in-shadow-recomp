@@ -1,4 +1,4 @@
-# The title screen's "Press any button" line for the PC controls (lyt_title_{en_eu,fr,ge,it,sp}.bin timg/press_*.tpl
+# The title screen's "Press any button" line for the PC controls (lyt_title{,_us,_en_eu,_fr,_ge,_it,_sp}.bin timg/press_*.tpl
 # and press_k_*.tpl, 512x64), drawn again with the key that starts the game (Enter; Space and a left click work too).
 #
 # The game's pictures are a serif line in two forms: press_<lang> (RGB5A3) is a half-transparent white fill

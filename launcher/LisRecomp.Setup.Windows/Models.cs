@@ -36,6 +36,9 @@ internal sealed class InstallOptions
 internal sealed class GameRelease
 {
     public string GameId { get; set; } = "";
+    /// <summary>The disc header's revision byte (recomp.yml project.disc_revision, 0 when absent). Releases with
+    /// one game id differ by it: two pressings of one release can have different main.dol builds.</summary>
+    public int DiscRevision { get; set; }
     public string DolSha256 { get; set; } = "";
 }
 

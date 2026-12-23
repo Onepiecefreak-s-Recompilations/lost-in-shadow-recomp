@@ -83,10 +83,10 @@ constexpr uint32_t kLeft = 0x0001, kRight = 0x0002, kDown = 0x0004, kUp = 0x0008
 constexpr uint32_t k2 = 0x0100, k1 = 0x0200, kB = 0x0400, kA = 0x0800, kMinus = 0x1000, kZ = 0x2000, kC = 0x4000,
                    kHome = 0x8000;
 
-constexpr uint32_t kKpadRead = 0x801745C0u;
-constexpr uint32_t kWpadProbe = 0x8015D370u;
-constexpr uint32_t kWpadGetInfo = 0x8015D690u;
-constexpr uint32_t kWpadGetInfoAsync = 0x8015D760u;
+const uint32_t kKpadRead = MKW_GADDR(801745C0);
+const uint32_t kWpadProbe = MKW_GADDR(8015D370);
+const uint32_t kWpadGetInfo = MKW_GADDR(8015D690);
+const uint32_t kWpadGetInfoAsync = MKW_GADDR(8015D760);
 constexpr uint32_t kKpadStatusSize = 0xF0;
 constexpr uint32_t kWpadInfoSize = 0x18;
 constexpr uint8_t kDevFreestyle = 1;        // WPAD_DEV_FREESTYLE: remote + Nunchuk
@@ -400,14 +400,14 @@ void GameWindowSize(int& ww, int& wh) {
 // gcsetjmp rewrites jmp.lr at every yield, but here huprc.cpp yields natively and writes +0x30 only when a process
 // is killed (to HuPrc::End), so it holds the entry for the process's whole life. Message windows (MsgWin::Proc
 // 8007D9C0, MemoryMsg::Proc 800F6C80, every YesNoDialog::Run 8007D830) set g_MsgWinActive 0x8061A8A4 to 1.
-constexpr uint32_t kOmCurOvl = 0x8061A4F4u;
+const uint32_t kOmCurOvl = MKW_GADDR(8061A4F4);
 constexpr int32_t kOvlGameMain = 2, kOvlTitle = 17, kOvlMovie = 21, kOvlStrap = 32;
-constexpr uint32_t kHuPrcList = 0x8061A35Cu, kPrcNext = 0x00, kPrcChild = 0x08, kPrcEntry = 0x30;
-constexpr uint32_t kPauseMenuProc = 0x800CC8C0u;    // PauseMenu::Proc (p_menu); + closes on its main page
-constexpr uint32_t kPauseMenuAltProc = 0x800CD040u; // PauseMenu::AltProc (p_menu2, stages >= 0x13 in the alt mode)
-constexpr uint32_t kGameOverProc = 0x800CFD20u;     // GameOver::Proc (g_over: retry / quit, pointer or D-pad + A)
-constexpr uint32_t kItemGetWinProc = 0x800F71F0u;   // ItemGetWin::Proc (i_win00, waits for A)
-constexpr uint32_t kMsgWinActive = 0x8061A8A4u;     // g_MsgWinActive, MsgWin::SetActive 800CECE0
+const uint32_t kHuPrcList = MKW_GADDR(8061A35C), kPrcNext = 0x00, kPrcChild = 0x08, kPrcEntry = 0x30;
+const uint32_t kPauseMenuProc = MKW_GADDR(800CC8C0);    // PauseMenu::Proc (p_menu); + closes on its main page
+const uint32_t kPauseMenuAltProc = MKW_GADDR(800CD040); // PauseMenu::AltProc (p_menu2, stages >= 0x13 in the alt mode)
+const uint32_t kGameOverProc = MKW_GADDR(800CFD20);     // GameOver::Proc (g_over: retry / quit, pointer or D-pad + A)
+const uint32_t kItemGetWinProc = MKW_GADDR(800F71F0);   // ItemGetWin::Proc (i_win00, waits for A)
+const uint32_t kMsgWinActive = MKW_GADDR(8061A8A4);     // g_MsgWinActive, MsgWin::SetActive 800CECE0
 
 bool GuestPtr(uint32_t p);
 

@@ -102,6 +102,7 @@ add_test(NAME lis_host_file_tests COMMAND lis_host_file_tests)
 
 add_executable(lis_system_bridge_tests
     "${MKW_TEST_RUNTIME_DIR}/tests/system_bridge_tests.cpp"
+    "${MKW_TEST_RUNTIME_DIR}/tests/guest_release_canonical.cpp"
     "${MKW_TEST_RUNTIME_DIR}/src/system_bridge.cpp")
 target_include_directories(lis_system_bridge_tests BEFORE PRIVATE
     "${MKW_TEST_RUNTIME_DIR}/tests/system_bridge_support"
@@ -134,6 +135,7 @@ endif()
 if(TARGET gx_fifo_tests)
     target_sources(gx_fifo_tests PRIVATE
         "${MKW_TEST_RUNTIME_DIR}/tests/gx_fifo_invalidation_tests.cpp"
+        "${MKW_TEST_RUNTIME_DIR}/tests/guest_release_canonical.cpp"
         "${MKW_TEST_RUNTIME_DIR}/tests/gx_direct_draw_tests.cpp"
         "${MKW_TEST_RUNTIME_DIR}/src/hle/gx/gx_fifo.cpp")
     target_include_directories(gx_fifo_tests PRIVATE
@@ -160,11 +162,13 @@ if(TARGET gx_fifo_tests)
 
     add_executable(lis_gx_texture_binding_tests
         "${MKW_TEST_RUNTIME_DIR}/tests/gx_texture_binding_tests.cpp"
+        "${MKW_TEST_RUNTIME_DIR}/tests/guest_release_canonical.cpp"
         "${MKW_AURORA_DIR}/tests/gx_test_stubs.cpp"
         ${_mkw_gx_encoder_sources})
     add_executable(lis_gx_sync_tests
         "${MKW_TEST_RUNTIME_DIR}/tests/gx_worker_tests.cpp"
         "${MKW_TEST_RUNTIME_DIR}/tests/gx_copy_tests.cpp"
+        "${MKW_TEST_RUNTIME_DIR}/tests/guest_release_canonical.cpp"
         "${MKW_AURORA_DIR}/tests/gx_test_stubs.cpp"
         ${_mkw_gx_encoder_sources})
     target_compile_definitions(lis_gx_sync_tests PRIVATE MKW_GX_COPY_TESTING=1)
@@ -182,7 +186,9 @@ if(TARGET gx_fifo_tests)
         set_tests_properties(${_mkw_gx_test} PROPERTIES TIMEOUT 120)
     endforeach()
 
-    add_executable(lis_gx_dl_cache_tests "${MKW_TEST_RUNTIME_DIR}/tests/gx_dl_cache_tests.cpp")
+    add_executable(lis_gx_dl_cache_tests
+        "${MKW_TEST_RUNTIME_DIR}/tests/gx_dl_cache_tests.cpp"
+        "${MKW_TEST_RUNTIME_DIR}/tests/guest_release_canonical.cpp")
     target_include_directories(lis_gx_dl_cache_tests PRIVATE
         "${MKW_TEST_RUNTIME_DIR}/include"
         "${MKW_TEST_RUNTIME_DIR}/third_party/toml11"
@@ -366,4 +372,23 @@ if(MKW_PLATFORM_MACOS)
     target_include_directories(lis_macos_external_audio_tests PRIVATE "${MKW_TEST_RUNTIME_DIR}/include")
     target_compile_features(lis_macos_external_audio_tests PRIVATE cxx_std_17)
     add_test(NAME lis_macos_external_audio_tests COMMAND lis_macos_external_audio_tests)
+endif()
+
+# A test program must start from any shell or by a double click, not only with llvm-mingw's bin folder on PATH: link
+# libc++ and libunwind statically. (SDL3.dll is copied beside the tests that import it, aurora_copy_runtime_dlls.)
+if(MKW_PLATFORM_WINDOWS)
+    get_directory_property(_mkw_test_targets BUILDSYSTEM_TARGETS)
+    if(TARGET gx_fifo_tests)   # aurora's own tests
+        get_target_property(_mkw_aurora_tests_dir gx_fifo_tests SOURCE_DIR)
+        get_property(_mkw_aurora_tests DIRECTORY "${_mkw_aurora_tests_dir}" PROPERTY BUILDSYSTEM_TARGETS)
+        list(APPEND _mkw_test_targets ${_mkw_aurora_tests})
+    endif()
+    foreach(_mkw_test IN LISTS _mkw_test_targets)
+        if(_mkw_test MATCHES "_tests$" AND TARGET ${_mkw_test})
+            get_target_property(_mkw_test_type ${_mkw_test} TYPE)
+            if(_mkw_test_type STREQUAL "EXECUTABLE")
+                target_link_options(${_mkw_test} PRIVATE -static)
+            endif()
+        endif()
+    endforeach()
 endif()

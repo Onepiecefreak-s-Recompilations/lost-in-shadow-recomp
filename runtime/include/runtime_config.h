@@ -272,7 +272,7 @@ inline void EnsureConfigFile() {
 
     std::ostringstream output;
     output << "# A Shadow's Recompilation user configuration\n"
-              "# Set paths.dvd_root to an extracted Lost in Shadow (PAL SDWP18) DATA directory.\n\n"
+              "# Set paths.dvd_root to an extracted Lost in Shadow DATA directory (of the release this build was translated from).\n\n"
               "[video]\n"
               "widescreen = true\n"
               "force_aspect = false\n"

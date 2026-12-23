@@ -1,12 +1,8 @@
 # launcher: setup and launcher
 
 The setup program for **A Shadow's Recompilation**. A player runs one file; it checks their own Lost in Shadow disc
-image (PAL `SDWP18`, "A Shadow's Tale"), extracts it, translates and compiles the game on their machine with a bundled
-toolchain, installs it, and from then on launches it.
-
-> [!NOTE]
-> The game does not run yet ([STATUS.md](../STATUS.md)), so the setup is developer tooling for now: it builds,
-> self-tests and packages, but an installed product cannot start the game before milestone M3.
+image (PAL `SDWP18` "A Shadow's Tale", American `SDWE18` disc revision 1, or Japanese `SDWJ18`), extracts it, translates
+and compiles the game on their machine with a bundled toolchain, installs it, and from then on launches it.
 
 The setup carries no game code and no game data. The release payload is the toolchain and the source tree only;
 `Test-PayloadBoundary.ps1` fails the release build if a DOL, REL, disc file, translated output or game asset gets
@@ -17,17 +13,24 @@ It comes from the WiiCompiled setup (see [Credits](#credits)), installs one prod
 ## What a player does
 
 **Windows.** Run `lis-recomp-setup.exe`. It asks for the disc image (file dialog; ISO, WBFS, RVZ, WIA, GCZ, CISO,
-GCM), copies the Wii `SYSCONF` from the Dolphin user folder if there is one (otherwise it lets you pick one or choose
-the game's language), confirms the install folder (`%LOCALAPPDATA%\Programs\A Shadows Recompilation`), installs, and
-offers to start the game. It adds a desktop and Start menu shortcut and an Apps & features entry. Running the
-shortcut, or the installed `lis-recomp-setup.exe`, starts the game (its console window stays open while the game
-runs; closing it ends the game); if the installation needs a rebuild it says why and rebuilds first. Running a newer
-setup updates the installation (the disc image is asked for again).
+GCM, also NKit `.nkit.iso` / `.nkit.gcz`), copies the Wii `SYSCONF` from the Dolphin user folder if there is one
+(otherwise it lets you pick one or choose the game's language), confirms the install folder
+(`%LOCALAPPDATA%\Programs\A Shadows Recompilation`), installs, and offers to start the game. It adds a desktop and Start
+menu shortcut and an Apps & features entry. Running the shortcut, or the installed `lis-recomp-setup.exe`, starts the
+game (its console window stays open while the game runs; closing it ends the game); if the installation needs a rebuild
+it says why and rebuilds first. Running a newer setup updates the installation (the disc image is asked for again).
 
 **Linux.** `lis-recomp-setup-x86_64.AppImage` / `-aarch64.AppImage`, same flow in the terminal.
 **macOS.** `lis-recomp-setup.pkg` installs a setup app that runs the same flow in Terminal.
 
-The disc check needs `sys/main.dol` (SHA-256 pinned in `projects/lis/recomp.yml`), `sys/boot.bin` (game id `SDWP18`)
+**Supported discs.** PAL `SDWP18`, American `SDWE18` (disc revision 1) and Japanese `SDWJ18`, each one checked by its
+pinned `main.dol` SHA-256 (one `projects/*/recomp.yml` per release; the release is picked by game ID and disc revision).
+Every setup reads the image itself (`LisRecomp.Setup.Common/Disc/`): ISO/GCM (also split `.iso.1` / `.part1.iso`),
+RVZ (uncompressed, Zstandard, bzip2, LZMA, LZMA2), WIA (uncompressed, bzip2, LZMA, LZMA2), GCZ (any block size), CISO,
+WBFS (single-disc, also split `.wbf1`) and legacy NKit `.nkit.iso` / `.nkit.gcz`, which extract to the same files as the
+clean disc. The Linux/macOS host also has `disc-info --game IMAGE` and `extract-disc --game IMAGE --out DIR`.
+
+The disc check needs `sys/main.dol` (SHA-256 pinned in the release's `projects/*/recomp.yml`), `sys/boot.bin` (the release's game id)
 and `sys/fst.bin`. The build links the disc's REL modules (`files/dll/*.rel`) at their pinned bases in the REL region
 before translating (`Translator.Cli rel-link`, build step `link-rel`): Windows copies them to `BuildWorkspace\Assets\dll`
 beside `main.dol`, Linux and macOS read them from the extracted `Assets/DATA/files/dll`. The REL module table holds
@@ -44,6 +47,8 @@ installs pass `--language <en|de|fr|es|it>` for the same; it is ignored when a S
 managed NAND is the `NAND` folder beside Config.toml in the per-user folder (`%LOCALAPPDATA%\Lost in Shadow
 Recomp\NAND`; `~/.local/share/...` on Linux, `~/Library/Application Support/...` on macOS), or in `UserData\` of a
 portable installation.
+The Japanese release is different there: when the NAND has no SYSCONF, setup writes a Japanese one (IPL.LNG 0) instead
+of leaving it out, and it never replaces an existing one on its own.
 
 ## Command line (Windows)
 
@@ -70,7 +75,7 @@ diagnostics go to stderr. `--check-products` prints a `products` line with `game
 <install>\lis-recomp-setup.exe     the launcher (shortcut target) and uninstaller
 <install>\game\lis-recomp.exe      the compiled game, its DLLs, dsp_coef.bin, build-fingerprint.json
 <install>\game\assets\DATA\          the extracted disc (the runtime's dvd_root)
-<install>\Toolkit\                   translator, LLVM-MinGW, CMake, Ninja, nodtool          (only if kept)
+<install>\Toolkit\                   translator, LLVM-MinGW, CMake, Ninja                   (only if kept)
 <install>\BuildWorkspace\            runtime and aurora sources, pinned dependencies, caches (only if kept)
 <install>\install-state.json, toolkit-state.json, payload-manifest.json, licenses\
 ```
@@ -109,7 +114,7 @@ release gate. It is packed by the host itself (`--pack-payload`) as xz-compresse
 files stored once, which needs `xz.exe` on the build machine (Git for Windows ships one; or pass `-XzPath`). The setup
 decodes xz on its own (`XzDecoderStream.cs`), so players need nothing installed, and the build ends by unpacking the
 finished exe and comparing it with the staged payload byte for byte (`--verify-payload`). Linux: `bash launcher/build-appimage.sh` (also needs `clang` and `zlib1g-dev` for Native AOT).
-The AppImage holds only the setup binary and `payload.tar.xz` (toolchain, precompiled package, translator, nodtool,
+The AppImage holds only the setup binary and `payload.tar.xz` (toolchain, precompiled package, translator,
 workspace sources as one xz stream); AppRun unpacks it once per version with `lis-recomp-setup unpack-payload`
 into `~/.local/share/A Shadows Recompilation/workspace`.
 macOS: `launcher/macos/build-setup-pkg.command` (see the script header for the inputs). The setup is packed once as
@@ -146,10 +151,10 @@ list, build step ids).
 
 | Path | What |
 |---|---|
-| `LisRecomp.Setup.Common/` | shared by all hosts: runtime Config.toml editing, portable root, progress protocol, nodtool, product icon (no source for this game yet), SYSCONF seeding, names |
+| `LisRecomp.Setup.Common/` | shared by all hosts: runtime Config.toml editing, portable root, progress protocol, disc image reading (`Disc/`), product icon from the save banner, SYSCONF seeding, names |
+| `LisRecomp.Setup.Common/Disc/` | the setup's own disc reader, ported from [nod](https://github.com/encounter/nod) v2.0.0-alpha.10 (MIT): ISO/GCM (also split), CISO, GCZ (any block size), WBFS, WIA and RVZ (none, bzip2, LZMA, LZMA2, Zstandard), Wii partition decryption, and the `nodtool extract` layout; plus legacy Wii NKit images (`.nkit.iso`, `.nkit.gcz`), whose compacted layout is restored as [NKit](https://github.com/Nanook/NKit) (MIT) decodes it, so they extract to the clean disc's files |
 | `LisRecomp.Setup.Windows/` | Windows host: guided setup, install/repair/uninstall transactions, launch, self-tests |
 | `LisRecomp.Setup.Linux/` | Linux and macOS host |
-| `LisRecomp.Setup.Common.Cli/` | packaging-time helper that fetches the pinned nodtool |
 | `LocalBuild.ps1`, `NativeBuildFlags.ps1` | the translate-and-compile run inside an installation (Windows) |
 | `local-build.sh`, `local-build-macos.command` | the same for Linux and macOS |
 | `Build-Installer.ps1`, `PayloadPruning.ps1`, `build-appimage.sh`, `macos/` | release packaging (`PayloadPruning.ps1`: what the Windows payload leaves out) |

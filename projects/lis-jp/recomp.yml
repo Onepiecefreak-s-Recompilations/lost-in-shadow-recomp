@@ -1,0 +1,45 @@
+schema_version: 1
+workspace_root: ../..
+
+# Kage no Tou (Lost in Shadow), NTSC-J, disc SDWJ18, title id 00010000-5344574A.
+# Every value below was read from the disc's boot.bin, tmd.bin and the main.dol header and __init_registers.
+project:
+  id: lis-sdwj18
+  display_name: Lost in Shadow NTSC-J (Kage no Tou)
+  game_id: SDWJ18
+
+memory:
+  base: 0x80000000
+  # MEM1 (24 MiB) plus the recompilation's REL region 0x81800000-0x81C00000 (runtime/include/guest_abi/rel_region.h).
+  size: 0x01C00000          # DOL + bss end at 0x805DAF40 (bss 0x8039FC00 + 0x23B340)
+  sda_base: 0x805DAEE0      # r13, __init_registers 80004294/80004298 = data6 + 0x8000
+  sda2_base: 0x805DF540     # r2,  __init_registers 8000428c/80004290 = data7 + 0x8000
+
+inputs:
+  dol:
+    # sys/main.dol of the DATA partition, extracted with the setup's own reader (extract-disc) (3,811,616 bytes)
+    path: data/extract_jp/DATA/sys/main.dol
+    sha256: e5b73562713a6fbe3aa9e28951cd2d6d6cfb5e9be29b6d48e9572db5a748a6e0
+  # The disc's 34 files/dll/*.rel modules linked at pinned bases by Translator.Cli rel-link (tools/build.ps1 -Stage map).
+  rel_layout: generated/rel/rel_layout.json
+
+translation:
+  entry_points:
+    - 0x80004050            # __start (DOL header entry)
+  function_map:
+    path: projects/lis-jp/MAP.txt
+  allow_unsupported_instructions: false
+
+runtime:
+  native_registration_root: runtime/src
+  native_abi_directories: []
+  # The runtime names guest addresses by their PAL SDWP18 address (projects/lis); this release's counterparts.
+  address_map: projects/lis-jp/address_map.tsv
+  # Runtime features this release does not have (runtime/include/guest_abi/guest_region.h ReleaseHasFeature).
+  disabled_features: []
+
+output:
+  root: generated
+  functions: functions
+  runtime_config: RuntimeConfig.h
+  data_initializer: data_sections_init.cpp

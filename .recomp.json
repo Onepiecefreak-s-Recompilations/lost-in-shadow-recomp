@@ -8,6 +8,8 @@
   "targets": ["Windows"],
   "approach": "Static recompilation of the PowerPC main.dol (and the game's REL modules) to C++ with a translator and an HLE runtime; no emulator, interpreter, or JIT at runtime.",
   "original": [
-    { "region": "Europe", "serial": "SDWP18" }
+    { "region": "Europe", "serial": "SDWP18" },
+    { "region": "USA", "serial": "SDWE18" },
+    { "region": "Japan", "serial": "SDWJ18" }
   ]
 }

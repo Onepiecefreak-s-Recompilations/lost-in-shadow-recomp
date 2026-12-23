@@ -31,13 +31,13 @@
 namespace {
 
 // main.dol addresses (r13 = 0x8061EEE0)
-constexpr uint32_t kHuPrcList = 0x8061A35Cu;          // r13-0x4B84, run list sorted by priority
-constexpr uint32_t kHuPrcCurrent = 0x8061A358u;       // r13-0x4B88, current process / scheduler cursor
-constexpr uint32_t kHuPrcCurFunc = 0x8061A350u;       // r13-0x4B90, Call stores jmp.lr here
-constexpr uint32_t kSchedulerJmpBuf = 0x803F1950u;    // HuPrcSchedulerJmpBuf
-constexpr uint32_t kHuPrcEnd = 0x8000FE00u;           // HuPrc::End
-constexpr uint32_t kHuMemDirectFree = 0x8000DEB0u;    // HuMem::DirectFree(ptr)
-constexpr uint32_t kGcLongJmp = 0x8000DBF0u;
+const uint32_t kHuPrcList = MKW_GADDR(8061A35C);          // r13-0x4B84, run list sorted by priority
+const uint32_t kHuPrcCurrent = MKW_GADDR(8061A358);       // r13-0x4B88, current process / scheduler cursor
+const uint32_t kHuPrcCurFunc = MKW_GADDR(8061A350);       // r13-0x4B90, Call stores jmp.lr here
+const uint32_t kSchedulerJmpBuf = MKW_GADDR(803F1950);    // HuPrcSchedulerJmpBuf
+const uint32_t kHuPrcEnd = MKW_GADDR(8000FE00);           // HuPrc::End
+const uint32_t kHuMemDirectFree = MKW_GADDR(8000DEB0);    // HuMem::DirectFree(ptr)
+const uint32_t kGcLongJmp = MKW_GADDR(8000DBF0);
 
 // HuPrcProcess fields
 constexpr uint32_t kNext = 0x00, kChild = 0x08, kHeap = 0x18, kExecMode = 0x1C, kStat = 0x1E, kSleepTime = 0x24;

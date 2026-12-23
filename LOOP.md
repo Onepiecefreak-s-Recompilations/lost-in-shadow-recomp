@@ -4,9 +4,10 @@ The recompilation is driven by repeated iterations of this protocol, by the main
 file as the prompt, or a Ralph loop) and by `lis-recomp` worker agents for scoped sub-tasks. Each iteration
 moves one milestone in [STATUS.md](STATUS.md) or removes one blocker. It never ends without updating STATUS.md.
 
-The game is Lost in Shadow (Wii PAL `SDWP18`, "A Shadow's Tale"); its inputs are in `projects/lis/` and every tool
+The game is Lost in Shadow (Wii PAL `SDWP18`, "A Shadow's Tale"); its inputs are in `projects/lis/` (the US and
+Japanese releases are `projects/lis-us-rev1` and `projects/lis-jp`, STATUS.md "Releases") and every tool
 defaults to that project (`build.ps1 -Project`, `--project` on the node tools, `LIS_PROJECT`). The workspace root is
-`E:\reverse_engineering\lost_in_shadow`, the knowledge vault is its `wiki/` folder. The game's code is read in the
+`E:\reverse_engineering\games\lost_in_shadow`, the knowledge vault is its `wiki/` folder. The game's code is read in the
 Ghidra project `lost_in_shadow` (program `main.dol`; the 34 REL modules of `files/dll/` are added there one by one when an iteration needs one,
 rebased to the load address that run showed).
 The runtime came from a recompilation of another game: comments marked "previous target" and every value marked

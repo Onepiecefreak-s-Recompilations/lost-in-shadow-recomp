@@ -30,8 +30,8 @@ namespace {
 
 using RelModuleInfo = LisRel::ModuleInfo;
 
-constexpr uint32_t kOSLink = 0x80126150u;     // OSLink(info, bss) = Link(info, bss, FALSE)
-constexpr uint32_t kOSUnlink = 0x801263A0u;   // OSUnlink(info)
+const uint32_t kOSLink = MKW_GADDR(80126150);     // OSLink(info, bss) = Link(info, bss, FALSE)
+const uint32_t kOSUnlink = MKW_GADDR(801263A0);   // OSUnlink(info)
 constexpr uint32_t kHeaderSize = LisRel::kHeaderSize;
 
 std::mutex g_relMutex;

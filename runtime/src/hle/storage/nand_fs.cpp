@@ -92,13 +92,13 @@ std::string CurrentNandDataDir() {
 
 // The SDK's working directory NAND_currentDir lives in guest memory and is changed by the translated
 // NANDChangeDir[Async]. Native NAND calls must resolve relative paths against it too, or a save written after a
-// directory change lands in the wrong folder. Its SDWP18 address is not measured yet (kNandCurrentDirAddress).
+// directory change lands in the wrong folder.
 std::string CurrentNandWorkingDir() {
-    if (kNandCurrentDirAddress == 0) return CurrentNandDataDir();
+    if (NandCurrentDirAddress() == 0) return CurrentNandDataDir();
     std::string dir;
     try {
         for (uint32_t i = 0; i < 64; ++i) {
-            const uint8_t c = Memory::Read8(kNandCurrentDirAddress + i);
+            const uint8_t c = Memory::Read8(NandCurrentDirAddress() + i);
             if (c == 0) break;
             dir.push_back(static_cast<char>(c));
         }

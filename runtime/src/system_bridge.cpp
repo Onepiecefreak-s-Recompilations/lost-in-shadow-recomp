@@ -335,7 +335,7 @@ void SystemBridge::Initialize() {
     // The game's own __start -> __init_user -> __init_cpp walks .ctors itself, so the runtime must not construct
     // the DOL's statics a second time: the range is empty on purpose. Confirmed on SDWP18: __start calls __init_user
     // 8012D6F0, which calls __init_cpp 8012D710; it calls each word of _ctors (data2 0x802FE280) until it reads 0.
-    const uint32_t dolCtorStart = 0x802FE280u;
+    const uint32_t dolCtorStart = ::GuestRegion::CurrentFacts().ctorsStart;  // the release's .ctors (DOL data section 2)
     const uint32_t dolCtorEnd = dolCtorStart;
 
     int dolCount = 0;
@@ -456,10 +456,9 @@ void SystemBridge::SeedLowMemDefaults(const Memory::Config& config) {
     // Mario Kart Wii boots under IOS36. These are the IOS kernel values that
     // Dolphin exposes in low memory for IOS36 (VersionInfo.cpp). SDK helpers
     // read them through the 0xC0000000 MEM1 alias.
-    // SDWP18: the disc TMD system version is 0x0000000100000038 (IOS56, tmd.bin 0x184). The RVL SDK's OSInit
+    // The disc TMD system version is 0x0000000100000038 (IOS56, tmd.bin 0x184) on every release. The RVL SDK's OSInit
     // compares (*0x80003140 >> 16) & 0xFF with *0x80003188 >> 16 and stops with ERROR #002 on a mismatch.
-    // LIS_TODO: the low half is the IOS56 revision; take it from Dolphin's VersionInfo.cpp or a retail boot.
-    constexpr uint32_t kIos36Version = 0x00380000u;  // IOS56, revision not filled in (name kept for the upstream diff)
+    const uint32_t kIos36Version = ::GuestRegion::CurrentFacts().titleIosVersion;  // name kept for the upstream diff
     constexpr uint32_t kIos36Date = 0x00030110u;
 
     constexpr uint32_t kMem2LoFloor = 0x90000800u;
@@ -473,7 +472,7 @@ void SystemBridge::SeedLowMemDefaults(const Memory::Config& config) {
     // The boot code exposes the current disc ID in low memory before DVDInit,
     // and OSGetAppGamename reads the app code mirrors at 0x80003180/0x80003194.
     entries.push_back({0x80000000u, ::GuestRegion::CurrentFacts().gameCode, "Disc game code"});
-    entries.push_back({0x80000004u, 0x31380000u, "Disc maker/id"});  // maker "18", disc 0, version 0 (boot.bin SDWP18)
+    entries.push_back({0x80000004u, ::GuestRegion::CurrentFacts().discMakerId, "Disc maker/id"});  // maker "18", disc 0, version 0 (boot.bin)
     entries.push_back({0x80003180u, ::GuestRegion::CurrentFacts().gameCode, "OS app game code"});
     entries.push_back({0x80003194u, ::GuestRegion::CurrentFacts().gameCode, "OS app gamename"});
     // Seed OS clock values used by SDK timing helpers (OSBusClock/OSClock).
@@ -481,7 +480,7 @@ void SystemBridge::SeedLowMemDefaults(const Memory::Config& config) {
     entries.push_back({0x800000FCu, kCpuClockHz, "__OSClock"});
     entries.push_back({0x80003140u, kIos36Version, "IOS36 version"});
     entries.push_back({0x80003144u, kIos36Date, "IOS date"});
-    entries.push_back({0x80003188u, kIos36Version, "title IOS (apploader), SDWP18 IOS56"});
+    entries.push_back({0x80003188u, kIos36Version, "title IOS (apploader): the release's TMD IOS"});
 
     if (mem1Size != 0) {
         const uint32_t mem1End = Memory::kMem1CachedBase + mem1Size;

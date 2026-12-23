@@ -4,12 +4,12 @@ using System.Text;
 namespace LisRecomp.Setup.Common;
 
 /// <summary>
-/// The Wii system languages (SYSCONF <c>IPL.LNG</c>) the PAL game has text for. The game maps IPL.LNG to its own
-/// language index (Project::MapSystemLanguage 80103e48) and keeps only English, French, German, Italian and Spanish;
-/// any other value starts it in English.
+/// The Wii system languages (SYSCONF <c>IPL.LNG</c>) the game has text for. The PAL game takes English, French, German,
+/// Italian and Spanish from IPL.LNG; a Japanese Wii reports IPL.LNG 0.
 /// </summary>
 public enum SysconfLanguage : byte
 {
+    Japanese = 0,
     English = 1,
     German = 2,
     French = 3,
@@ -21,8 +21,12 @@ public static class SysconfLanguages
 {
     public sealed record Choice(SysconfLanguage Language, string Code, string Name);
 
-    /// <summary>The choices in menu order; the 1-based position is also the IPL.LNG value.</summary>
-    public static readonly IReadOnlyList<Choice> All =
+    /// <summary>
+    /// The languages a user can choose, in menu order; the menu number is the IPL.LNG value. Japanese is not one of
+    /// them: the PAL game starts a Japanese console in English, and the NTSC-J game gets Japanese on its own
+    /// (<see cref="DefaultFor"/>), so a Japanese choice would never change what either game shows.
+    /// </summary>
+    public static readonly IReadOnlyList<Choice> Selectable =
     [
         new(SysconfLanguage.English, "en", "English"),
         new(SysconfLanguage.German, "de", "German"),
@@ -31,18 +35,25 @@ public static class SysconfLanguages
         new(SysconfLanguage.Italian, "it", "Italian")
     ];
 
+    /// <summary>Every language setup can write: <see cref="Selectable"/> and the NTSC-J default, Japanese.</summary>
+    public static readonly IReadOnlyList<Choice> All = [.. Selectable, new(SysconfLanguage.Japanese, "ja", "Japanese")];
+
     public const string OptionValues = "en, de, fr, es or it";
+
+    /// <summary>The language a new SYSCONF defaults to for a release: Japanese for NTSC-J, else English.</summary>
+    public static SysconfLanguage DefaultFor(string? gameId) =>
+        ProductNames.IsJapaneseRelease(gameId) ? SysconfLanguage.Japanese : SysconfLanguage.English;
 
     public static string NameOf(SysconfLanguage language) =>
         All.First(choice => choice.Language == language).Name;
 
-    /// <summary>Accepts a code (fr), a name (French) or a menu number (3), in any case.</summary>
+    /// <summary>Accepts a code (fr), a name (French) or a menu number (3) of a <see cref="Selectable"/> language, in any case.</summary>
     public static bool TryParse(string? text, out SysconfLanguage language)
     {
         language = SysconfLanguage.English;
         var value = text?.Trim();
         if (string.IsNullOrEmpty(value)) return false;
-        foreach (var choice in All)
+        foreach (var choice in Selectable)
         {
             if (value.Equals(choice.Code, StringComparison.OrdinalIgnoreCase) ||
                 value.Equals(choice.Name, StringComparison.OrdinalIgnoreCase) ||
@@ -62,7 +73,7 @@ public static class SysconfLanguages
 
     /// <summary>The numbered menu the guided setups print, one line per language.</summary>
     public static IEnumerable<string> MenuLines() =>
-        All.Select(choice => $"  {(byte)choice.Language}  {choice.Name} ({choice.Code})");
+        Selectable.Select(choice => $"  {(byte)choice.Language}  {choice.Name} ({choice.Code})");
 }
 
 /// <summary>

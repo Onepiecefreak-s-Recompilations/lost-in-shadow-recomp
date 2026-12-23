@@ -69,20 +69,18 @@ x86-64-v2 covers Intel Core processors from Nehalem (2008) onward and AMD proces
     fi
 fi
 host_tools="$resources/tools/$host_arch"
-nodtool="$host_tools/nodtool"
 translator="$host_tools/Translator.Cli"
 setup_cli="$host_tools/lis-recomp-setup"
 ninja_bin="$host_tools/ninja"
 
 if [[ -z "$game" ]]; then
     game=$(/usr/bin/osascript <<'APPLESCRIPT'
-set selectedFile to choose file with prompt "Choose your own Lost in Shadow disc image (PAL, SDWP18)"
+set selectedFile to choose file with prompt "Choose your own Lost in Shadow disc image (PAL SDWP18, NTSC-U SDWE18 revision 1 or NTSC-J SDWJ18)"
 POSIX path of selectedFile
 APPLESCRIPT
 ) || exit 0
 fi
 
-[[ -x "$nodtool" ]] || fail 'the packaged nodtool is missing or not executable'
 [[ -x "$translator" ]] || fail 'the packaged Translator.Cli is missing or not executable'
 [[ -x "$setup_cli" ]] || fail 'the packaged lis-recomp-setup is missing or not executable'
 [[ -x "$cmake_bin" && -x "$ninja_bin" ]] || fail 'the packaged CMake or Ninja tool is missing'
@@ -91,7 +89,7 @@ if ! /usr/bin/xcode-select -p >/dev/null 2>&1; then
     /usr/bin/xcode-select --install || true
     exit 1
 fi
-for tool in "$nodtool" "$translator" "$setup_cli" "$cmake_bin" "$ninja_bin"; do
+for tool in "$translator" "$setup_cli" "$cmake_bin" "$ninja_bin"; do
     /usr/bin/lipo "$tool" -verify_arch "$host_arch" >/dev/null 2>&1 || \
         fail "the packaged $(basename "$tool") does not support $host_arch"
 done
@@ -135,7 +133,7 @@ fi
 # shellcheck source=../build-cache.sh
 source "$workspace/launcher/build-cache.sh"
 "$workspace/launcher/macos/extract-disc.command" --workspace "$workspace" --game "$game" \
-    --assets-dir "$workspace/Assets" --nodtool "$nodtool"
+    --assets-dir "$workspace/Assets" --setup-cli "$setup_cli"
 lis_resolve_project "$workspace" "$workspace/Assets" >/dev/null || fail 'the extracted game cannot be built'
 
 icon_dir="$workspace/build/icon"

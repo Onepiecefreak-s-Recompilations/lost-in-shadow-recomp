@@ -1,0 +1,39 @@
+{
+  "title": "Lost in Shadow NTSC-U (SDWE18 revision 1)",
+  "sdkRange": [
+    [
+      "8011e350",
+      "801b4cc0"
+    ],
+    [
+      "802e5f80",
+      "802fcaa8"
+    ]
+  ],
+  "rels": "generated/rel/rel_layout.json",
+  "fixed": {
+    "80004000": "__check_pad3",
+    "80004030": "__set_debug_bba",
+    "80004040": "__get_debug_bba",
+    "80004050": "__start",
+    "80004210": "__init_registers",
+    "80004360": "__init_hardware",
+    "80004390": "__flush_cache",
+    "80004660": "__fill_mem",
+    "80004714": "memset",
+    "80006940": "main",
+    "800042a0": "__init_data",
+    "800043c4": "memcpy",
+    "8011e3d0": "PPCHalt",
+    "8011f030": "OSInit",
+    "8012d520": "__init_user",
+    "8012d540": "__init_cpp",
+    "8012d590": "exit",
+    "802f7914": "InitMetroTRK",
+    "802f79ac": "InitMetroTRK_BBA"
+  },
+  "exclude": {
+    "80004744": "text, not code: the string \"Metrowerks Target Resident Kernel for PowerPC\" starts at 80004744 in .init right after a blr (4E800020 at 80004740); a lis/addi pair points at it, so the code-constant pass took it for an entry, and the translator rejects it (UNIMPLEMENTED unk19 0x4D657472 = \"Metr\")"
+  },
+  "notes": "sdkRange and fixed are the counterparts of projects/lis/map_config.json through address_map.tsv (tools/release-port.mjs)."
+}

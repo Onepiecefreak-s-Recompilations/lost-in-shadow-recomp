@@ -87,10 +87,11 @@ uint32_t CurrentMkwTitleIdLo();
 std::string CurrentNandDataDir();
 // The guest SDK working directory (NAND_currentDir), falling back to the data dir.
 std::string CurrentNandWorkingDir();
-// Guest address of the SDK's NAND current directory (s_currentDir) in SDWP18 main.dol: 64 bytes in .data, initially
-// "/"; NANDInit copies the home dir (s_homeDir 805CA680) into it at 801AE0A8 and nandGenerateAbsPath 801ADED8
-// resolves relative paths against it.
-inline constexpr uint32_t kNandCurrentDirAddress = 0x803BC280u;
+// Guest address of the SDK's NAND current directory (s_currentDir, SDWP18 0x803BC280): 64 bytes in .data, initially "/";
+// NANDInit copies the home dir (s_homeDir 805CA680) into it at 801AE0A8 and nandGenerateAbsPath 801ADED8 resolves
+// relative paths against it. A function, not an `inline const` variable: another file's startup initializer that copied
+// such a variable could read 0 (start-up order), and relative NAND paths would resolve wrongly.
+inline uint32_t NandCurrentDirAddress() noexcept { return MKW_GADDR(803BC280 /*lis*/); }
 const std::filesystem::path& GetNandBasePath();
 std::filesystem::path TranslateNandPath(const char* wiiPath);
 

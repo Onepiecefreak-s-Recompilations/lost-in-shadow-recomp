@@ -27,7 +27,7 @@ static void WriteGuestNandPath(uint32_t address, const std::string& value) {
 }
 
 // NANDGetHomeDir answers with the title's data directory. NANDGetCurrentDir answers with the guest's
-// NAND_currentDir (kNandCurrentDirAddress) instead, see NANDGetCurrentDir_HLE below.
+// NAND_currentDir (NandCurrentDirAddress) instead, see NANDGetCurrentDir_HLE below.
 static int32_t WriteNandDataDir(uint32_t outPathPtr) {
     if (!outPathPtr) {
         return NAND_RESULT_INVALID;
@@ -85,8 +85,8 @@ extern "C" int32_t NANDInit_HLE(void) {
     // NANDHomeDir is at 0x80346D20 (from ESP_GetDataDir output)
     WriteGuestNandPath(MKW_GADDR(805CA680 /*mkw:80346D20*/), CurrentNandDataDir());
     // The SDK's NANDInit also copies the home dir into NAND_currentDir (once its address is known).
-    if (kNandCurrentDirAddress != 0) {
-        WriteGuestNandPath(kNandCurrentDirAddress, CurrentNandDataDir());
+    if (NandCurrentDirAddress() != 0) {
+        WriteGuestNandPath(NandCurrentDirAddress(), CurrentNandDataDir());
     }
 
     // Mark NAND as initialized (0x80386848 = 2)

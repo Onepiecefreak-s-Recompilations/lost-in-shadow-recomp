@@ -89,7 +89,7 @@ internal static class GuidedSetup
         }
 
         Console.Out.WriteLine();
-        Console.Out.WriteLine($"Choose your {ProductNames.GameTitle} disc image ({ProductNames.GameId}: ISO, WBFS, RVZ, ...).");
+        Console.Out.WriteLine($"Choose your {ProductNames.GameTitle} disc image ({ProductNames.SupportedReleasesText}: ISO, WBFS, RVZ, ...).");
         var game = AskForFile("Select your " + ProductNames.GameTitle + " disc image",
             "Wii disc images (*.iso;*.wbfs;*.rvz;*.wia;*.gcz;*.ciso;*.gcm)\0*.iso;*.wbfs;*.rvz;*.wia;*.gcz;*.ciso;*.gcm\0" +
             "All files (*.*)\0*.*\0\0", "Disc image path");
@@ -111,6 +111,11 @@ internal static class GuidedSetup
         if (found is not null)
         {
             Console.Out.WriteLine($"Using the Wii system settings (SYSCONF) from {found}.");
+        }
+        else if (ProductNames.IsJapaneseRelease(Installation.TryReadImageGameId(game)))
+        {
+            // NTSC-J has Japanese text only; setup gives a NAND without a SYSCONF a Japanese one (InstallerEngine).
+            Console.Out.WriteLine("This is the Japanese release; a NAND without Wii system settings gets Japanese ones.");
         }
         else if (SysconfSeed.NeedsLanguageChoice(installDirectory))
         {
@@ -224,7 +229,7 @@ internal static class GuidedSetup
             var answer = Console.ReadLine();
             if (string.IsNullOrWhiteSpace(answer)) return SysconfLanguage.English;
             if (SysconfLanguages.TryParse(answer, out var language)) return language;
-            Console.Out.WriteLine($"Enter a number from 1 to {SysconfLanguages.All.Count} or one of {SysconfLanguages.OptionValues}.");
+            Console.Out.WriteLine($"Enter a number from 1 to {SysconfLanguages.Selectable.Count} or one of {SysconfLanguages.OptionValues}.");
         }
     }
 

@@ -11,8 +11,8 @@
   <a href="LICENSE"><img alt="License: GPLv3" src="https://img.shields.io/badge/license-GPLv3-2EA44F?logo=gnu&amp;logoColor=white"></a>
 </p>
 
-A native PC build of **Lost in Shadow** (Wii, PAL release "A Shadow's Tale", `SDWP18`), made with static
-recompilation: the game's PowerPC code is translated to C++ ahead of time and compiled into a normal executable.
+A native PC build of **Lost in Shadow** (Wii; PAL "A Shadow's Tale" `SDWP18`, American `SDWE18` revision 1 and
+Japanese "Kage no Tou" `SDWJ18`), made with static recompilation: the game's PowerPC code is translated to C++ ahead of time and compiled into a normal executable.
 There is no emulator in the loop, no interpreter, no JIT and no PowerPC code at run time.
 
 > [!IMPORTANT]
@@ -22,7 +22,7 @@ There is no emulator in the loop, no interpreter, no JIT and no PowerPC code at 
 
 > [!IMPORTANT]
 > There is no game code, no assets and no game data anywhere in this repository.
-> You need your own dump of the PAL disc. The translation runs on your machine against your dump, and nothing in this
+> You need your own dump of the disc. The translation runs on your machine against your dump, and nothing in this
 > project uploads anything.
 
 ---
@@ -52,14 +52,17 @@ decided once the game's input path is known (M6). Real Wii Remotes paired over B
 
 - Windows 10 (1903 or newer) or 11 x64; Linux x86_64 / aarch64; or macOS 12+ (arm64 / x86_64). The game itself is not
   playable yet on any of them.
-- A clean, unmodified **PAL `SDWP18`** disc image of Lost in Shadow ("A Shadow's Tale"), dumped by you. Its
-  `sys/main.dol` must have the SHA-256
+- A clean, unmodified disc image of Lost in Shadow, dumped by you, as ISO, WBFS, CISO, GCZ, RVZ, WIA or NKit
+  (`.nkit.iso`, `.nkit.gcz`). One of these releases; its `sys/main.dol` must have the SHA-256 shown, which
+  `projects/<project>/recomp.yml` pins:
 
-  ```
-  7ec2cc886b5501c1c909c4414060ad0e38aa8058230809bdab497252cd42848c
-  ```
+  | Release | Disc | Project | `main.dol` SHA-256 |
+  |---|---|---|---|
+  | PAL, "A Shadow's Tale" | `SDWP18` | `lis` | `7ec2cc886b5501c1c909c4414060ad0e38aa8058230809bdab497252cd42848c` |
+  | NTSC-U, "Lost in Shadow" | `SDWE18`, disc revision 1 | `lis-us-rev1` | `88cc37f175a38b24a295b37648b41945d18cbc2b0026412d3b8211b0bfed6ef7` |
+  | NTSC-J, "Kage no Tou" | `SDWJ18` | `lis-jp` | `e5b73562713a6fbe3aa9e28951cd2d6d6cfb5e9be29b6d48e9572db5a748a6e0` |
 
-  (4,090,272 bytes, pinned in `projects/lis/recomp.yml`). Any other region or a modified executable is rejected.
+  Any other release or a modified executable is rejected.
   Check yours with `certutil -hashfile main.dol SHA256` (Windows) or `sha256sum main.dol` (Linux / macOS).
 
 > [!NOTE]
@@ -147,8 +150,9 @@ Not yet. See [STATUS.md](STATUS.md) for where the project stands.
 No. The translated code is derived from the game, so it is never committed or released. You build it from your own dump.
 
 **Which game version works?**
-Only the PAL release `SDWP18` ("A Shadow's Tale"). The North American and Japanese releases have a different `main.dol`
-and are not supported; translating another executable against this manifest would give a subtly broken game.
+PAL `SDWP18` ("A Shadow's Tale"), American `SDWE18` disc revision 1 and Japanese `SDWJ18`. American revision 0 has not
+been seen yet and is refused. Each release is translated from its own `main.dol` and REL modules; the runtime maps its
+addresses per release (`projects/<project>/address_map.tsv`).
 
 **Will you fix original bugs?**
 No. Behaviour identical to the original game on real hardware is the goal. Report only things where this build differs

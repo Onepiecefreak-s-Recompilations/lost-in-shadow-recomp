@@ -153,6 +153,24 @@ internal sealed class Installation
         return System.Text.Encoding.ASCII.GetString(id);
     }
 
+    /// <summary>
+    /// The game id in the disc header of an image in any supported format, or null when it cannot be read. Only a
+    /// hint for the guided questions: the installer checks the disc again (game id, revision, main.dol) before it
+    /// trusts it.
+    /// </summary>
+    internal static string? TryReadImageGameId(string imagePath)
+    {
+        try
+        {
+            var text = Common.Disc.DiscImage.ReadInfo(imagePath).GameId;
+            return text.All(char.IsAsciiLetterOrDigit) ? text : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
     internal ToolkitState? ReadToolkitState() => JsonState.TryRead<ToolkitState>(ToolkitStatePath, StateJsonContext.Default);
 
     /// <summary>

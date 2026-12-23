@@ -139,7 +139,7 @@ function Get-LisProjectPins([string]$ProjectFile) {
     dependency, since the file has a fixed hand-maintained shape.
     #>
     Assert-File $ProjectFile 'Translation project file'
-    $pins = [ordered]@{ GameId = ''; DolPath = ''; DolSha256 = ''; EntryPoint = '' }
+    $pins = [ordered]@{ GameId = ''; DolPath = ''; DolSha256 = ''; EntryPoint = ''; DiscRevision = '0' }
     $section = ''
     $inputKey = ''
     foreach ($raw in [IO.File]::ReadAllLines($ProjectFile)) {
@@ -149,6 +149,9 @@ function Get-LisProjectPins([string]$ProjectFile) {
         if ($section -eq 'inputs' -and $line -match '^\s{2}([A-Za-z0-9_]+):\s*$') { $inputKey = $Matches[1]; continue }
         if ($section -eq 'project' -and $line -match '^\s*game_id:\s*(\S+)\s*$') {
             $pins.GameId = $Matches[1]
+        } elseif ($section -eq 'project' -and $line -match '^\s*disc_revision:\s*(\d+)\s*$') {
+            # The disc header's revision byte; releases can share a game id and differ by it.
+            $pins.DiscRevision = [string][int]$Matches[1]
         } elseif ($section -eq 'inputs' -and $inputKey -eq 'dol' -and
                   $line -match '^\s*sha256:\s*([0-9a-fA-F]{64})\s*$') {
             $pins.DolSha256 = $Matches[1].ToLowerInvariant()
@@ -198,7 +201,8 @@ function Set-LisProjectDolPath([string]$ProjectFile, [string]$DolPath) {
 function Resolve-LisProjectForAssets([string]$Workspace, [string]$AssetsDirectory) {
     <#
     The translation project pinned to the main.dol in AssetsDirectory. The only supported release
-    is the clean PAL SDWP18 disc; any other executable is refused before translation starts.
+    are the clean PAL SDWP18, NTSC-U SDWE18 revision 1 and NTSC-J SDWJ18 discs (one projects/*/recomp.yml each); any
+    other executable is refused before translation starts.
     #>
     $dolSha = Get-LisFileSha256 (Join-Path $AssetsDirectory 'main.dol')
     foreach ($file in Get-ChildItem -LiteralPath (Join-Path $Workspace 'projects') -Filter 'recomp.yml' -Recurse -File) {
@@ -206,7 +210,7 @@ function Resolve-LisProjectForAssets([string]$Workspace, [string]$AssetsDirector
         if ($pins.DolSha256 -ne $dolSha) { continue }
         return [pscustomobject]@{ Path = $file.FullName; Pins = $pins }
     }
-    throw "main.dol (sha256 $dolSha) is not the supported clean Lost in Shadow release (PAL SDWP18)."
+    throw "main.dol (sha256 $dolSha) is not the main.dol of a supported clean Lost in Shadow release (PAL SDWP18, NTSC-U SDWE18 revision 1 or NTSC-J SDWJ18)."
 }
 
 function Invoke-Checked([string]$FilePath, [string[]]$Arguments, [string]$Description,

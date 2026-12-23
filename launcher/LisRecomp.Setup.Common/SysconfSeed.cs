@@ -106,11 +106,13 @@ public static class SysconfSeed
     /// Installs the SYSCONF on every setup run, replacing the one the NAND has: the explicit file, else one found in a
     /// Dolphin user folder,
     /// else a default one in <paramref name="language"/> (<see cref="SysconfFile.CreateDefault"/>). With none of
-    /// these there is nothing to install, and the NAND keeps the SYSCONF it has, or stays without one.
+    /// these there is nothing to install, and the NAND keeps the SYSCONF it has, or stays without one; only when it has
+    /// none and <paramref name="missingDefault"/> is set (the NTSC-J release: Japanese) is a default one created, so a
+    /// Japanese install never replaces the language the other releases sharing the NAND use.
     /// </summary>
     /// <returns>The SYSCONF path inside the NAND, or null when there is none and no source was found.</returns>
     public static string? EnsureSeeded(string? installDirectory, string? explicitSource, Action<string> log,
-        SysconfLanguage? language = null)
+        SysconfLanguage? language = null, SysconfLanguage? missingDefault = null)
     {
         var nandRoot = ResolveNandRoot(installDirectory);
         var target = Path.Combine(nandRoot, NandRelativePath);
@@ -130,6 +132,7 @@ public static class SysconfSeed
         if (source is null)
         {
             if (language is { } chosen) return WriteDefault(target, chosen, hadSysconf, log);
+            if (!hadSysconf && missingDefault is { } fallback) return WriteDefault(target, fallback, false, log);
             if (hadSysconf)
             {
                 log($"No Wii SYSCONF was given or found; the NAND keeps its SYSCONF ({target}).");

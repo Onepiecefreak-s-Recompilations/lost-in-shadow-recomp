@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using LisRecomp.Setup.Common.Disc;
 
 namespace LisRecomp.Setup.Linux;
 
@@ -64,6 +65,21 @@ internal static class Program
                 case "needs-sysconf-language":
                     // Exit 0 when setup finds no SYSCONF to install (setup.command then asks for a language).
                     return SysconfSeed.NeedsLanguageChoice(flags.GetValueOrDefault("install-dir")) ? 0 : 1;
+                case "disc-info":
+                    // The disc-level block of `nodtool info`, which the macOS scripts parsed before the setup read
+                    // discs itself (macos/extract-disc.command).
+                    var info = DiscImage.ReadInfo(Path.GetFullPath(
+                        NonEmpty(flags, "game") ?? throw new ArgumentException("disc-info requires --game IMAGE.")));
+                    Console.WriteLine($"Title: {info.Title}");
+                    Console.WriteLine($"Game ID: {info.GameId}");
+                    Console.WriteLine($"Disc {info.DiscNumber + 1}, Revision {info.Revision}");
+                    return 0;
+                case "extract-disc":
+                    DiscImage.ExtractDataPartition(
+                        Path.GetFullPath(NonEmpty(flags, "game") ?? throw new ArgumentException("extract-disc requires --game IMAGE.")),
+                        NonEmpty(flags, "out") ?? throw new ArgumentException("extract-disc requires --out DIR."),
+                        cancellationToken: cts.Token);
+                    break;
                 case "unpack-payload":
                     PayloadBundle.Extract(
                         NonEmpty(flags, "payload") ?? throw new ArgumentException("unpack-payload requires --payload FILE."),
@@ -104,10 +120,11 @@ internal static class Program
         var installDir = InstallDirectory(flags);
 
         reporter.Progress(InstallStages.Validate, "Checking prerequisites", 1);
+        ProjectManifest release;
         if (NonEmpty(flags, "game") is { } isoPath)
         {
-            await DiscTool.ValidateAndExtractAsync(Path.GetFullPath(isoPath), releases, assetsDir, workspace,
-                NonEmpty(flags, "disc-tool-bin"), reporter, token);
+            release = await DiscTool.ValidateAndExtractAsync(Path.GetFullPath(isoPath), releases, assetsDir, reporter,
+                token);
         }
         else
         {
@@ -115,15 +132,17 @@ internal static class Program
             {
                 throw new InvalidOperationException(
                     "No --game disc image was given and no extracted disc is present in the workspace yet. " +
-                    $"Pass --game <path to your {ProductNames.GameTitle} (PAL, {ProductNames.GameId}) disc image>.");
+                    $"Pass --game <path to your {ProductNames.GameTitle} ({ProductNames.SupportedReleasesText}) disc image>.");
             }
-            DiscTool.SelectExtracted(releases, assetsDir);
+            release = DiscTool.SelectExtracted(releases, assetsDir);
         }
 
         // The SYSCONF is optional (the game boots without one), but an explicit --sysconf is checked before the long
         // build rather than after it.
         reporter.Progress(InstallStages.Validate, "Checking the Wii system settings (SYSCONF)", 7);
-        SysconfSeed.EnsureSeeded(installDir, NonEmpty(flags, "sysconf"), reporter.Diagnostic, LanguageFlag(flags));
+        // NTSC-J has Japanese text only: a NAND without a SYSCONF gets a Japanese one (IPL.LNG 0).
+        SysconfSeed.EnsureSeeded(installDir, NonEmpty(flags, "sysconf"), reporter.Diagnostic, LanguageFlag(flags),
+            ProductNames.IsJapaneseRelease(release.GameId) ? SysconfLanguage.Japanese : null);
 
         var dataDir = Path.Combine(assetsDir, "DATA");
         var iconDir = Path.Combine(workspace, "build", "icon");
@@ -268,7 +287,7 @@ internal static class Program
         var workspace = flags.GetValueOrDefault("workspace") ?? WorkspaceLocator.FindFrom(AppContext.BaseDirectory);
         var haveExtraction = File.Exists(Path.Combine(workspace, "Assets", "main.dol"));
         Console.WriteLine();
-        Console.WriteLine($"This builds {ProductNames.GameTitle} from your own disc image (PAL, {ProductNames.GameId}).");
+        Console.WriteLine($"This builds {ProductNames.GameTitle} from your own disc image ({ProductNames.SupportedReleasesText}).");
         Console.WriteLine("ISO, WBFS, RVZ, WIA, GCZ and CISO images are accepted. The first build takes a while.");
         while (true)
         {
@@ -306,10 +325,10 @@ internal static class Program
                     if (string.IsNullOrWhiteSpace(languageAnswer)) { flags["language"] = "en"; break; }
                     if (SysconfLanguages.TryParse(languageAnswer, out var language))
                     {
-                        flags["language"] = SysconfLanguages.All.First(choice => choice.Language == language).Code;
+                        flags["language"] = SysconfLanguages.Selectable.First(choice => choice.Language == language).Code;
                         break;
                     }
-                    Console.WriteLine($"Enter a number from 1 to {SysconfLanguages.All.Count} or one of {SysconfLanguages.OptionValues}.");
+                    Console.WriteLine($"Enter a number from 1 to {SysconfLanguages.Selectable.Count} or one of {SysconfLanguages.OptionValues}.");
                 }
             }
         }
@@ -421,10 +440,10 @@ internal static class Program
                {ProductNames.SetupBaseName}            (from a terminal: guided install, or start the game when current)
 
           install [--game DISC_IMAGE] [--sysconf FILE] [--language CODE] [--install-dir DIR] [--force-clean-build]
-                  [--translator-bin PATH] [--disc-tool-bin PATH] [--cc PATH] [--cxx PATH]
+                  [--translator-bin PATH] [--cc PATH] [--cxx PATH]
                   [--fuse-ld NAME_OR_PATH] [--cmake PATH] [--ninja PATH] [--native-prebuilt-dir DIR]
                   [--sysroot PATH] [--progress-json] [--workspace DIR]
-                Verify and extract your own {ProductNames.GameId} disc image, seed the NAND SYSCONF, translate
+                Verify and extract your own disc image ({ProductNames.SupportedReleasesText}), seed the NAND SYSCONF, translate
                 and compile the game locally, and install it.
           uninstall        Remove the installed game and its menu entry (saves and settings are kept)
           launch           Start the installed game
@@ -436,6 +455,8 @@ internal static class Program
           needs-sysconf-language
                            Exit 0 when setup finds no SYSCONF to install (none in a Dolphin user folder), else 1
           make-icon --data-root DIR --out DIR    Write the product icon from an extracted disc's DATA root
+          disc-info --game IMAGE                 Print the disc's title, game ID and revision
+          extract-disc --game IMAGE --out DIR    Extract the data partition of a Wii disc image into DIR
           unpack-payload --payload FILE --into DIR
                            Unpack a setup payload (.tar.xz) into a new or empty directory (used by the AppImage)
           --version

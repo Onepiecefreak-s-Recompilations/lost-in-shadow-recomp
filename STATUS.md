@@ -50,6 +50,24 @@ rebind), and values not measured on SDWP18 yet are marked `LIS_TODO`. Nothing ha
 | Files | `files/data/` (408 stage packs, `A01S01P00.bin`...), `mess/messdata_{eng,fra,ger,ita,spa,jpn}.bin`, `movie/*.thp`, `sound/kage_Snd.brsar` + streams, `snddemo/`, `hbm/HomeButton2|3`, `opening.bnr` | `files/` |
 | UPDATE partition | game id RELSAB, 320-byte stub `main.dol`; not used | disc |
 
+## Releases
+
+One runtime serves three discs. The runtime names PAL addresses; the other releases map them (`address_map.tsv`, written
+by `tools/release-port.mjs`, applied by the translator and `GuestRegion`). Build and run one with `-Project <name>`; the
+releases share `generated/` and `build/native`, so the last one built is the one that runs.
+
+| Project | Disc | Bindings | Checked (2026-12-23, scripted runs) |
+|---|---|---|---|
+| `lis` | PAL `SDWP18` | 331 / 331 | title, load, first stage at 30 FPS |
+| `lis-us-rev1` | NTSC-U `SDWE18` disc revision 1 | 331 / 331 | title, new game to the opening movie, load, first stage, pause menu |
+| `lis-jp` | NTSC-J `SDWJ18` | 331 / 331 | the same in Japanese (console language Japanese): title, load, first stage |
+
+- A new release has no Ghidra program: `tools/find-functions.mjs --project <name> --canonical lis` derives its function list
+  from the DOL. The runtime names no address inside a REL module, so the RELs need no address map; each release links its own.
+- The runtime's PC prompts cover the US title pack (`lyt_title_us`), the Japanese one (`lyt_title`) and the Japanese texts.
+- A native SDWP18 address in a shared runtime file is written `MKW_GADDR(ADDR /*lis*/)`; `rebind-runtime.mjs` leaves it alone.
+- Not played past the first stage on any release. US revision 0 has no dump here.
+
 ## Milestones
 
 Status is `done`, `partial` or `open`. *Date* is the day the status was last confirmed.
@@ -177,7 +195,7 @@ Follow-ups found during the M0 rebind (not blocking M1):
 - **Runtime HLE is bound** (2026-12-16; 422 distinct by 2026-12-17): 421 distinct addresses mapped (by name or through `rebind_overrides.tsv`),
   0 `LIS_TODO` address uses, 42 registrations `LIS_UNBOUND` (functions not linked in SDWP18). HLE bodies corrected to
   SDWP18 behaviour: OSCreateThread FP fill, IPCCltInit heap size, DVDInitialized width, NAND safe-open/close flags.
-- **Boot facts not measured** (`LIS_TODO` in the code): MEM1 arena lo (`guest_region.h` kFacts, 0 now), the IOS56
+- **Boot facts not measured** (`LIS_TODO` in the code): MEM1 arena lo (`guest_region.h` Facts, 0 for all releases), the IOS56
   revision word (`system_bridge.cpp`), the SC status pump target (`sc.cpp`). (`__init_cpp` walking `_ctors` and
   the NAND current directory `803BC280` are confirmed, 2026-12-16.)
 - **Game HLE has started.** `runtime/src/hle/lis/` holds the LiS-native registrations (`vi_lis.cpp`). The previous

@@ -12,7 +12,7 @@
 extern "C" void GX__FinishInterruptHandler_8016ed94();
 
 namespace {
-constexpr uint32_t kGxDrawDoneCallbackAddr = 0x8061AE24u;
+const uint32_t kGxDrawDoneCallbackAddr = MKW_GADDR(8061AE24);
 }
 
 extern "C" void GXSetDrawDone_LiS(CpuContext* ctx) {

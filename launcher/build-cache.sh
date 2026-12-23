@@ -121,7 +121,8 @@ lis_toolchain_identity() {
     } | lis_sha256
 }
 
-# Prints one fact a projects/*/recomp.yml pins: game_id or dol (the main.dol SHA-256).
+# Prints one fact a projects/*/recomp.yml pins: game_id, disc_revision (empty when absent: revision 0) or dol (the
+# main.dol SHA-256).
 # Literal line matching against the fixed shape, like NativeBuildFlags.ps1's Get-LisProjectPins.
 # $1 = recomp.yml, $2 = fact.
 lis_project_pin() {
@@ -146,11 +147,14 @@ lis_project_entry_point() {
     ' "$1"
 }
 
-# Prints the recomp.yml of the supported release whose game id is $2. $1 = workspace.
+# Prints the recomp.yml of the supported release whose game id is $2 and disc revision $3 (default 0).
+# $1 = workspace.
 lis_project_for_game() {
-    local project
+    local project revision
     for project in "$1"/projects/*/recomp.yml; do
-        if [[ -f "$project" && "$(lis_project_pin "$project" game_id)" == "$2" ]]; then
+        [[ -f "$project" ]] || continue
+        revision=$(lis_project_pin "$project" disc_revision)
+        if [[ "$(lis_project_pin "$project" game_id)" == "$2" && "${revision:-0}" == "${3:-0}" ]]; then
             printf '%s\n' "$project"
             return 0
         fi
@@ -195,7 +199,7 @@ lis_resolve_project() {
         printf '%s\n' "$project"
         return 0
     done
-    printf 'main.dol (sha256 %s) is not the clean main.dol of a supported release (SDWP18).\n' "$dol_sha" >&2
+    printf 'main.dol (sha256 %s) is not the clean main.dol of a supported release (SDWP18, SDWE18 revision 1, SDWJ18).\n' "$dol_sha" >&2
     return 1
 }
 

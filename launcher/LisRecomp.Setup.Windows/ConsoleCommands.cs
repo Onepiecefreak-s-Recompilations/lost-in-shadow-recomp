@@ -9,7 +9,7 @@ internal static class ConsoleCommands
     {
         Console.Out.WriteLine($"{ProductNames.DisplayName} setup {ProductInfo.Version}");
         Console.Out.WriteLine(
-            $"Installs {ProductNames.DisplayName} from your own {ProductNames.GameTitle} disc ({ProductNames.GameId}):");
+            $"Installs {ProductNames.DisplayName} from your own {ProductNames.GameTitle} disc ({ProductNames.SupportedReleasesText}):");
         Console.Out.WriteLine("checks the image, extracts it, translates and compiles the game on this PC, and launches it.");
         Console.Out.WriteLine("Started without options, setup asks for the disc image and guides you through it.");
         Console.Out.WriteLine();
@@ -109,9 +109,8 @@ internal static class ConsoleCommands
         {
             using var payload = PayloadArchive.OpenCurrent();
             var manifest = payload.ReadManifest();
-            var tool = payload.ExtractDiscTool(temp);
             reporter?.Progress(InstallStages.Validate, "Checking the Wii disc image...", 10);
-            var header = InputValidation.ReadDiscHeaderAsync(tool, command.GamePath!).GetAwaiter().GetResult();
+            var header = InputValidation.ReadDiscHeader(command.GamePath!);
             var release = InputValidation.EnsureCompatibleDisc(header, manifest);
             if (reporter is null)
                 Console.Out.WriteLine($"{header.GameId} ({header.InternalName}, {header.Region}, revision " +

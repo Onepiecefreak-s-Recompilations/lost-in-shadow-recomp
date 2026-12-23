@@ -1,6 +1,7 @@
 # PC wording for the message banks (data/mes_*.bin): every sentence that names a Wii Remote / Nunchuk control is
 # rewritten for the PC scheme (programs/Recomp/docs/pc-controls-proposal.md) in the PAL languages (English in the
-# US and GB slots, French, Italian, German, Spanish). The Japanese slot is not shown by the PAL game and is left.
+# US and GB slots, French, Italian, German, Spanish) and in Japanese (JP slot, shown by the NTSC-J game SDWJ18). The
+# NTSC-U game SDWE18 has the PAL disc's banks.
 #
 # A bank is UTF-16BE text: "@label" entries separated by "\r\n--\r\n", each with up to seven language slots
 # (JP, US, FR, IT, GE, SP, GB); lines inside a slot end in "\n", "[p]" starts a new page (vault
@@ -39,6 +40,12 @@ RULES = {
         ('Ne touchez pas au bouton POWER.', 'Ne fermez pas le jeu.'),
         ('Non toccare il pulsante POWER.', 'Non chiudere il gioco.'),
         ('Bitte betätige nicht den\nPOWER-Schalter.', 'Bitte beende das\nSpiel nicht.'),
+        # Japanese
+        ('電源ボタンやリセットボタンに\nさわらないでください。', 'ゲームを終了しないでください。'),
+        ('電源をきらないでください。', 'ゲームを終了しないでください。'),
+        ('＋ポインターで探す', '＋マウスで探す'),
+        ('ポインタ－\u3000↑↓', 'ドラッグ\u3000↑↓'),
+        ('ポインタ－\u3000←→', 'ドラッグ\u3000←→'),
     ],
     'mes_No_Translate': [
         # saving (system messages)
@@ -52,6 +59,8 @@ RULES = {
         ('Bitte betätige weder den POWER-Schalter\nnoch den RESET-Knopf.', 'Bitte beende das Spiel nicht.'),
         ('No toques el Botón POWER\nni el Botón RESET.', 'No cierres el juego.'),
         ('No toques el Botón POWER \nni el Botón RESET.', 'No cierres el juego.'),
+        # Japanese
+        ('電源ボタンやリセットボタンに\nさわらないでください。', 'ゲームを終了しないでください。'),
     ],
     'mes_Item': [
         # hints for the hidden New Game combinations
@@ -65,6 +74,9 @@ RULES = {
         ('Halte den Z-Knopf gedrückt\n', 'Halte Strg links gedrückt\n'),
         ('Mantén pulsado el Botón C y\n', 'Mantén pulsado Mayús izq. y\n'),
         ('Mantén pulsado el Botón Z y\n', 'Mantén pulsado Ctrl izq. y\n'),
+        # Japanese
+        ('Ｃボタンを押しながら', '左Shiftキーを押しながら'),
+        ('Zボタンを押しながら', '左Ctrlキーを押しながら'),
     ],
     'mes_Sign': [
         # *Moving Objects* (si_011)
@@ -155,6 +167,18 @@ RULES = {
          'Apunta a una lámpara con el ratón\ny mantén pulsado el botón izquierdo para moverla.'),
         ('Apunta a una lámpara con el Wii Remote\ny mantén pulsado el Botón B para moverla.',
          'Apunta a una lámpara con el ratón\ny mantén pulsado el botón izquierdo para moverla.'),
+        # Japanese
+        ('Bボタンを押しながら、\nポインターを画面に向けてみましょう。', 'マウスの左ボタンを押しながら、\n画面の中を指してみましょう。'),
+        ('それ以降Bボタンをもう一度押すことで', 'それ以降もう一度左クリックすることで'),
+        ('Bボタンを押すと攻撃する事ができます。', '左クリックで攻撃する事ができます。'),
+        ('＋ボタンを押すと、ポーズ画面に入れます。', 'Escキーを押すと、ポーズ画面に入れます。'),
+        ('スライダーのつまみ部分にポインターを合わせて、\nBボタンを押しながらリモコンを左右に動かすと、', 'スライダーのつまみ部分にマウスを合わせて、\n左ボタンを押しながら左右に動かすと、'),
+        ('柱の取っ手に近づきBボタンで', '柱の取っ手に近づき左クリックで'),
+        ('コントロールスティックを入れる事で', WASD + 'キーを押す事で'),
+        ('コントロールスティックを入れると順回転', WASD + 'キーを押すと順回転'),
+        ('コントロールスティックを入力すると', WASD + 'キーを押すと'),
+        ('十字ボタンの左右を押すと、', '{Q}か{E}（←か→）を押すと、'),
+        ('ランプをポイントしつつBボタンを押すと', 'ランプをマウスで指しつつ左クリックすると'),
     ],
 }
 

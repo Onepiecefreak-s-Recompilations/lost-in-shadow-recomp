@@ -1,17 +1,21 @@
-# A Shadow's Recompilation: static recompilation pipeline (default project lis = Lost in Shadow, SDWP18).
-#   powershell -File tools/build.ps1 [-Stage all|map|rebind|translate|configure|compile] [-Jobs N] [-Project lis]
+# A Shadow's Recompilation: static recompilation pipeline. One project per supported release: projects/lis (PAL SDWP18,
+# the canonical release the runtime names its addresses by, the default), projects/lis-us-rev1 (NTSC-U SDWE18 disc
+# revision 1, data/extract_us_rev1/DATA) and projects/lis-jp (NTSC-J SDWJ18, data/extract_jp/DATA).
+#   powershell -File tools/build.ps1 [-Stage all|map|port|rebind|translate|configure|compile] [-Jobs N] [-Project lis]
 # Stages (each one reruns the ones after it with -Stage all):
 #   map        REL modules linked at pinned bases (Translator.Cli rel-link -> generated/rel), then projects/<Project>/MAP.txt
 #              from Ghidra names + Dolphin SDK signatures + the linked modules (tools/build-function-map.mjs)
+#   port       (non-canonical releases) projects/<Project>/address_map.tsv and the ported SDK rows (tools/release-port.mjs)
 #   rebind     re-point the vendored runtime's HLE bindings at the project's addresses (tools/rebind-runtime.mjs)
 #   translate  translator: translate-recursive, generate-data-init, emit-build-shards -> generated/
 #   configure  product icon from the dump (tools/make-icon.mjs -> build/icon), then CMake + Ninja with LLVM-MinGW clang -> build/native
 #   compile    ninja -> build/native/lis-recomp.exe (product target name comes from runtime/CMakeLists.txt)
-# Inputs come from data/ at the repo root (a folder or a directory link, never committed): data/extract/DATA is the
-# extracted disc, data/totaldb.dsy Dolphin's signature DB (or LIS_DOLPHIN_DSY).
+# Inputs come from data/ at the repo root (a folder or a directory link, never committed): the extracted disc is the DATA
+# folder above the project's inputs.dol.path (data/extract/DATA for PAL), data/totaldb.dsy
+# Dolphin's signature DB (or LIS_DOLPHIN_DSY).
 # Logs go to build/logs/<stage>.log. Exit code is non-zero on the first failing stage.
 param(
-    [ValidateSet('all', 'map', 'rebind', 'translate', 'configure', 'compile')] [string] $Stage = 'all',
+    [ValidateSet('all', 'map', 'port', 'rebind', 'translate', 'configure', 'compile')] [string] $Stage = 'all',
     [int] $Jobs = 8,
     [string] $Target = '',
     [string] $Project = 'lis'
@@ -32,6 +36,12 @@ $translator = "$root/translator/src/Translator.Cli/bin/Release/net11.0/Translato
 $proj = "$root/projects/$Project"
 if (-not (Test-Path "$proj/recomp.yml")) { throw "missing $proj/recomp.yml" }
 $projectYml = "$proj/recomp.yml"
+# The extracted disc of this release: inputs.dol.path is <DATA>/sys/main.dol relative to the repo root.
+$dolRel = (Select-String -Path $projectYml -Pattern '^\s+path:\s*(\S+main\.dol)\s*$' | Select-Object -First 1).Matches[0].Groups[1].Value
+$dol = "$root/$dolRel"
+$dvdData = Split-Path (Split-Path $dol -Parent) -Parent
+$dvdData = $dvdData -replace '\\', '/'
+$isCanonical = -not (Select-String -Path $projectYml -Pattern '^\s+address_map:' -Quiet)
 $logs = "$root/build/logs"
 New-Item -ItemType Directory -Force $logs | Out-Null
 
@@ -49,7 +59,7 @@ function Invoke-Step([string] $name, [scriptblock] $body) {
     if ($code -ne 0) { Get-Content $log -Tail 30; exit $code }
 }
 
-$stages = @('map', 'rebind', 'translate', 'configure', 'compile')
+$stages = @('map', 'port', 'rebind', 'translate', 'configure', 'compile')
 $from = if ($Stage -eq 'all') { 0 } else { [array]::IndexOf($stages, $Stage) }
 $run = if ($Stage -eq 'all') { $stages } else { @($Stage) }
 
@@ -59,11 +69,22 @@ foreach ($s in $run) {
             # REL modules pinned in the REL region (runtime/include/guest_abi/rel_region.h): base 0x81800000, 4 MiB.
             # The same translator command the installed setup runs (launcher/LocalBuild.ps1, local-build.sh).
             if (-not (Test-Path $translator)) { Invoke-Step 'translator-build' { dotnet build "$root/translator/src/Translator.Cli/Translator.Cli.csproj" -c Release } }
-            Invoke-Step 'rel-link' { dotnet $translator rel-link --project $projectYml --dll-dir "$data/extract/DATA/files/dll" --region-base 0x81800000 --region-size 0x00400000 }
-            Invoke-Step 'dsy-match' { node "$root/tools/dsy-match.mjs" "$data/extract/DATA/sys/main.dol" $dolphinDb "$proj/ghidra_functions.txt" "$proj/dsy_matches.txt" }
-            Invoke-Step 'map' { node "$root/tools/build-function-map.mjs" "$data/extract/DATA/sys/main.dol" "$proj/ghidra_functions.txt" "$proj/dsy_matches.txt" "$proj/MAP.txt" "$proj/map_report.json" }
+            # The manifest names MAP.txt, which a new release does not have yet; rel-link does not read it.
+            if (-not (Test-Path "$proj/MAP.txt")) { Set-Content -Encoding ascii "$proj/MAP.txt" '80004050 __start' }
+            Invoke-Step 'rel-link' { dotnet $translator rel-link --project $projectYml --dll-dir "$dvdData/files/dll" --region-base 0x81800000 --region-size 0x00400000 }
+            Invoke-Step 'dsy-match' { node "$root/tools/dsy-match.mjs" $dol $dolphinDb "$proj/ghidra_functions.txt" "$proj/dsy_matches.txt" }
+            # A non-canonical release ports its SDK names first (sdk_names.tsv feeds the map).
+            if (-not $isCanonical) { Invoke-Step 'port' { node "$root/tools/release-port.mjs" --release $Project } }
+            Invoke-Step 'map' { node "$root/tools/build-function-map.mjs" $dol "$proj/ghidra_functions.txt" "$proj/dsy_matches.txt" "$proj/MAP.txt" "$proj/map_report.json" }
         }
-        'rebind' { Invoke-Step 'rebind' { node "$root/tools/rebind-runtime.mjs" $root --project $Project } }
+        'port' {
+            if ($isCanonical) { Write-Host "[lis-recomp] port: $Project is the canonical release; nothing to port" }
+            else { Invoke-Step 'port' { node "$root/tools/release-port.mjs" --release $Project } }
+        }
+        'rebind' {
+            # rebind re-points the runtime's canonical (PAL) addresses; other releases map them through address_map.tsv.
+            if ($isCanonical) { Invoke-Step 'rebind' { node "$root/tools/rebind-runtime.mjs" $root --project $Project } }
+        }
         'translate' {
             if (-not (Test-Path $translator)) { Invoke-Step 'translator-build' { dotnet build "$root/translator/src/Translator.Cli/Translator.Cli.csproj" -c Release } }
             Push-Location $root
@@ -75,7 +96,7 @@ foreach ($s in $run) {
         }
         'configure' {
             # Product icon from the user's dump (files/data/saveicon.bin, save icon frame 0) -> build/icon
-            Invoke-Step 'icon' { node "$root/tools/make-icon.mjs" --dvd "$data/extract/DATA" --out "$root/build/icon" }
+            Invoke-Step 'icon' { node "$root/tools/make-icon.mjs" --dvd $dvdData --out "$root/build/icon" }
             Invoke-Step 'configure' {
                 cmake -S "$root/runtime" -B "$root/build/native" -G Ninja -DCMAKE_BUILD_TYPE=Release `
                     "-DCMAKE_C_COMPILER=$llvm/clang.exe" "-DCMAKE_CXX_COMPILER=$llvm/clang++.exe" "-DCMAKE_RC_COMPILER=$llvm/llvm-windres.exe" `

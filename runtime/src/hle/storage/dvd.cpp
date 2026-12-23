@@ -1219,7 +1219,7 @@ PPC_NATIVE_OVERRIDE(80138370 /*mkw:80166964*/, DVDLowClearCoverInterrupt_8016696
 // loops of HuDvd::DataReadWait 80009564..80009570) - deliver queued read completions first.
 extern "C" void DVDGetDriveStatus_DrainWrapper(CpuContext* ctx) {
     DVD_HLE_DrainCompletions();
-    GuestFunctions::NextTranslation(0x801343E0u)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(801343E0 /*lis*/))(ctx);
 }
 
 // DVDCancel (80134850) / DVDCancelAsync (801344E0) on a read whose completion is still queued: cancel it, as the
@@ -1233,7 +1233,7 @@ extern "C" void DVDCancel_PendingWrapper(CpuContext* ctx) {
         ctx->gpr[3] = 0;
         return;
     }
-    GuestFunctions::NextTranslation(0x80134850u)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(80134850 /*lis*/))(ctx);
 }
 
 extern "C" void DVDCancelAsync_PendingWrapper(CpuContext* ctx) {
@@ -1245,12 +1245,12 @@ extern "C" void DVDCancelAsync_PendingWrapper(CpuContext* ctx) {
         ctx->gpr[3] = 1;
         return;
     }
-    GuestFunctions::NextTranslation(0x801344E0u)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(801344E0 /*lis*/))(ctx);
 }
 
 // DVDGetCommandBlockStatus (SDWP18 80134310, translated): HuData readers that pass no callback poll it
 // (loops at 8000C190..8000C1AC, 8000C3A8, 8000BED0..8000BEEC) - deliver queued completions first.
 extern "C" void DVDGetCommandBlockStatus_DrainWrapper(CpuContext* ctx) {
     DVD_HLE_DrainCompletions();
-    GuestFunctions::NextTranslation(0x80134310u)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(80134310 /*lis*/))(ctx);
 }

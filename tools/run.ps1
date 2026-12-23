@@ -1,10 +1,11 @@
 # Runs the recompiled game executable for a bounded time and keeps its log.
-#   powershell -File tools/run.ps1 [-Seconds 20] [-Headless] [-Shot] [-ShotAt '10,14'] [-Exe <path>] [-ConfigExtra <toml>] [-FreshSave]
-# -FreshSave deletes the game's save (UserData/nand/title/00010000/53445750) first, so a scripted run
+#   powershell -File tools/run.ps1 [-Seconds 20] [-Headless] [-Shot] [-ShotAt '10,14'] [-Exe <path>] [-ConfigExtra <toml>] [-FreshSave] [-Project lis]
+# -FreshSave deletes the game's save (UserData/nand/title/00010000/<title>) first, so a scripted run
 # (LIS_INPUT_SCRIPT) takes the new-game path (Difficulty, opening movie) instead of loading the save.
 # Uses the portable layout of the runtime: build/native/portable.txt marks the root, so Config.toml, NAND,
-# cache and logs live in build/native/UserData. The disc is served from the extracted tree data/extract/DATA at the repo root
-# (paths.dvd_root); NAND saves go to build/native/UserData/nand. Output: build/logs/run.log.
+# cache and logs live in build/native/UserData. The disc is served from the extracted tree of the release the build was
+# translated for: the DATA folder above -Project's inputs.dol.path (data/extract/DATA for lis, data/extract_jp/DATA for
+# lis-jp) (paths.dvd_root); NAND saves go to build/native/UserData/nand. Output: build/logs/run.log.
 param(
     [int] $Seconds = 20,
     [switch] $Headless,
@@ -13,7 +14,8 @@ param(
     [string] $Exe = '',
     [string] $ConfigExtra = '',  # TOML appended to the generated Config.toml, e.g. "[video]`nshow_fps = false"
     [switch] $FreshSave,         # delete the game's save in the portable NAND before the run
-    [switch] $ShotOnRequest      # capture build/logs/run_<name>.png when LIS_INPUT_SCRIPT fires SHOT=<name>
+    [switch] $ShotOnRequest,     # capture build/logs/run_<name>.png when LIS_INPUT_SCRIPT fires SHOT=<name>
+    [string] $Project = 'lis'    # the release the executable was translated for (its disc is served)
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -34,7 +36,10 @@ if ($running) { Write-Error "$exeName is already running (pid $($running.Id -joi
 $userData = Join-Path $native 'UserData'
 New-Item -ItemType Directory -Force $userData, (Join-Path $userData 'nand') | Out-Null
 if ($FreshSave) {
-    $save = Join-Path $userData 'nand/title/00010000/53445750'
+    # the title id's low word is the game code of the release (SDWP / SDWE / SDWJ)
+    $gameId = (Select-String -Path (Join-Path $root "projects/$Project/recomp.yml") -Pattern '^\s+game_id:\s*(\S{4})' | Select-Object -First 1).Matches[0].Groups[1].Value
+    $titleLow = -join ([Text.Encoding]::ASCII.GetBytes($gameId) | ForEach-Object { $_.ToString('x2') })
+    $save = Join-Path $userData "nand/title/00010000/$titleLow"
     if (Test-Path $save) { Remove-Item -Recurse -Force $save; Write-Host "[lis-run] removed the game's save ($save)" }
 }
 Set-Content -Encoding ascii (Join-Path $native 'portable.txt') 'A Shadow''s Recompilation portable root (tools/run.ps1)'
@@ -51,7 +56,10 @@ if (-not (Test-Path $sysconf)) {
         Write-Host "[lis-run] seeded NAND SYSCONF from $seed"
     } else { Write-Warning "no SYSCONF to seed (set LIS_SYSCONF); boot continues without one" }
 }
-$dvd = (Join-Path $data 'extract/DATA') -replace '\\', '/'
+$projectYml = Join-Path $root "projects/$Project/recomp.yml"
+if (-not (Test-Path $projectYml)) { Write-Error "missing $projectYml"; exit 2 }
+$dolRel = (Select-String -Path $projectYml -Pattern '^\s+path:\s*(\S+main\.dol)\s*$' | Select-Object -First 1).Matches[0].Groups[1].Value
+$dvd = (Split-Path (Split-Path (Join-Path $root $dolRel) -Parent) -Parent) -replace '\\', '/'
 $nand = (Join-Path $userData 'nand') -replace '\\', '/'
 @"
 # Written by tools/run.ps1
