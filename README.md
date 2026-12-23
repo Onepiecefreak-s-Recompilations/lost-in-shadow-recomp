@@ -202,6 +202,20 @@ addresses per release (`projects/<project>/address_map.tsv`).
 No. Behaviour identical to the original game on real hardware is the goal. Report only things where this build differs
 from the game.
 
+## Other recompilations of this game
+
+**[Lost in Shadow native recompilation](https://github.com/darkuni/lost-in-shadow-recomp)** by
+[darkuni](https://github.com/darkuni): a separate recompilation to C++ of the American release (`SDWE18` revision 1), for
+Windows and Linux. It is offered as a ready-built program that only needs your disc image, while this project compiles the
+game on your machine. According to its documentation (version 0.1), it has these things that this project doesn't have yet:
+
+- **Edge smoothing** (multisample anti-aliasing, up to 8x).
+- **Texture filtering options**: anisotropic filtering, and mipmaps generated for textures that have none.
+- **Fast-forward**: a game speed of up to 8x, or a burst while a key is held.
+- **Wii Remote motions without a Wii Remote**: twists, tilts, swings and thrusts with the mouse or keyboard.
+- **A real Wii Remote together with other devices**: it does the buttons, motion and pointer while a gamepad or the keyboard
+  does the Nunchuk stick.
+
 ## AI usage
 
 AI coding tools are used during development of this project. Game behaviour is checked against the original game
